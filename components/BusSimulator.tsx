@@ -10,6 +10,7 @@ import { GARAGE_BUSES, loadProgress, saveProgress, rewardForTrip, type DriverPro
 import { BusAudio } from "@/lib/audio";
 import { ROUTE_GEOGRAPHY } from "@/lib/route-geography";
 import RealMapView from "@/components/RealMapView";
+import PWAInstallControl from "@/components/PWAInstallControl";
 
 type Quality = "LOW" | "MEDIUM" | "HIGH" | "ULTRA";
 type Traffic = "LOW" | "MEDIUM" | "HIGH";
@@ -42,6 +43,7 @@ export default function BusSimulator() {
   const audioRef = useRef<BusAudio | null>(null);
   const physicsRef = useRef<VehicleState | null>(null);
   const routeReachedRef = useRef(false);
+  const pausedBeforeMapRef = useRef(false);
   const [driverName, setDriverName] = useState("Guest Driver");
   const [bestScore, setBestScore] = useState(0);
   const [notice, setNotice] = useState("ENGINE READY · START YOUR JOURNEY");
@@ -91,6 +93,7 @@ export default function BusSimulator() {
       physicsRef.current.lateralPosition = 0;
       physicsRef.current.engineRpm = 650;
       physicsRef.current.gear = 0;
+      physicsRef.current.damage = 0;
     }
     routeReachedRef.current = false;
     setRouteReached(false);
@@ -412,7 +415,8 @@ export default function BusSimulator() {
         bus.rotation.z = -physics.steering * 0.055;
         steering.rotation.z = -physics.steering * 0.58;
         const travel = state.speed * dt * 0.19;
-        state.distance += state.speed * dt / 600;
+        // km/h × seconds ÷ 3,600 = kilometres travelled.
+        state.distance += state.speed * dt / 3600;
         collisionCooldown = Math.max(0, collisionCooldown - dt);
         audioRef.current?.setEngine(state.speed, physics.engineRpm);
         wheelMeshes.forEach((wheel) => { wheel.rotation.x -= travel * 1.65; });
@@ -598,7 +602,8 @@ export default function BusSimulator() {
         <div className="top-actions">
           <button className="quiet-button" onClick={() => setProfileOpen(true)}>♙ {driverName}</button>
           <button className="quiet-button" onClick={() => setGarageOpen(true)}>GARAGE · ৳{progress.coins}</button>
-          <button className="quiet-button real-map-button" onClick={() => { setPaused(true); setRealMapOpen(true); setNotice("REAL MAP VIEW · GAME PAUSED"); }}>▦ REAL MAP</button>
+          <button className="quiet-button real-map-button" onClick={() => { pausedBeforeMapRef.current = paused; setPaused(true); setRealMapOpen(true); setNotice("REAL MAP VIEW · GAME PAUSED"); }}>▦ REAL MAP</button>
+          <PWAInstallControl />
           <button className="icon-button" aria-label="Settings" onClick={() => setSettingsOpen(true)}>⚙</button>
         </div>
       </header>
@@ -676,7 +681,7 @@ export default function BusSimulator() {
       </div>
       <div className="city-tag"><span className="live-dot" /> {selectedRoute.city.toUpperCase()} · {selectedRoute.road.toUpperCase()} · {weather} · {timeOfDay} · {selectedBus.name.toUpperCase()}</div>
       <div className="build-tag">EARLY ACCESS · 3D PROTOTYPE</div>
-      {realMapOpen && <RealMapView key={selectedRoute.id} route={selectedRoute} geography={ROUTE_GEOGRAPHY[selectedRoute.id]} onClose={() => { setRealMapOpen(false); setPaused(false); setNotice("MAP CLOSED · CONTINUE YOUR JOURNEY"); }} />}
+      {realMapOpen && <RealMapView key={selectedRoute.id} route={selectedRoute} geography={ROUTE_GEOGRAPHY[selectedRoute.id]} onClose={() => { setRealMapOpen(false); setPaused(pausedBeforeMapRef.current); setNotice("MAP CLOSED · CONTINUE YOUR JOURNEY"); }} />}
     </main>
   );
 }
