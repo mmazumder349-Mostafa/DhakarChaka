@@ -49,8 +49,10 @@ export default function BusSimulator() {
   const [notice, setNotice] = useState("ENGINE READY · START YOUR JOURNEY");
   const keys = useRef<Record<string, boolean>>({});
   const pausedRef = useRef(paused);
+  const realMapOpenRef = useRef(realMapOpen);
   const cameraRef = useRef(camera);
   pausedRef.current = paused;
+  realMapOpenRef.current = realMapOpen;
   cameraRef.current = camera;
   const selectedRoute = ROUTES.find((route) => route.id === routeId) ?? ROUTES[0];
   const selectedBus = GARAGE_BUSES.find((bus) => bus.id === progress.selectedBus) ?? GARAGE_BUSES[0];
@@ -536,7 +538,7 @@ export default function BusSimulator() {
       setSettingsOpen(false);
       setProfileOpen(false);
       setGarageOpen(false);
-      if (realMapOpen) {
+      if (realMapOpenRef.current) {
         setRealMapOpen(false);
         setPaused(pausedBeforeMapRef.current);
       }
@@ -686,12 +688,13 @@ export default function BusSimulator() {
 
       <div className="touch-controls" aria-label="Touch driving controls">
         <div className="touch-steering">
-          <button aria-label="Steer left" onPointerDown={() => setDriveKey("a", true)} onPointerUp={() => setDriveKey("a", false)} onPointerLeave={() => setDriveKey("a", false)} onPointerCancel={() => setDriveKey("a", false)}>◀</button>
-          <button aria-label="Steer right" onPointerDown={() => setDriveKey("d", true)} onPointerUp={() => setDriveKey("d", false)} onPointerLeave={() => setDriveKey("d", false)} onPointerCancel={() => setDriveKey("d", false)}>▶</button>
+          <button aria-label="Steer left" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDriveKey("a", true); }} onPointerUp={() => setDriveKey("a", false)} onLostPointerCapture={() => setDriveKey("a", false)} onPointerCancel={() => setDriveKey("a", false)}>◀</button>
+          <button aria-label="Steer right" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDriveKey("d", true); }} onPointerUp={() => setDriveKey("d", false)} onLostPointerCapture={() => setDriveKey("d", false)} onPointerCancel={() => setDriveKey("d", false)}>▶</button>
         </div>
+        <button className="touch-horn" aria-label="Horn" onClick={honk}>HORN</button>
         <div className="touch-pedals">
-          <button className="touch-brake" onPointerDown={() => setDriveKey("s", true)} onPointerUp={() => setDriveKey("s", false)} onPointerLeave={() => setDriveKey("s", false)} onPointerCancel={() => setDriveKey("s", false)}>BRAKE</button>
-          <button className="touch-gas" onPointerDown={() => setDriveKey("w", true)} onPointerUp={() => setDriveKey("w", false)} onPointerLeave={() => setDriveKey("w", false)} onPointerCancel={() => setDriveKey("w", false)}>GAS</button>
+          <button className="touch-brake" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDriveKey("s", true); }} onPointerUp={() => setDriveKey("s", false)} onLostPointerCapture={() => setDriveKey("s", false)} onPointerCancel={() => setDriveKey("s", false)}>BRAKE</button>
+          <button className="touch-gas" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDriveKey("w", true); }} onPointerUp={() => setDriveKey("w", false)} onLostPointerCapture={() => setDriveKey("w", false)} onPointerCancel={() => setDriveKey("w", false)}>GAS</button>
         </div>
       </div>
       <div className="city-tag"><span className="live-dot" /> {selectedRoute.city.toUpperCase()} · {selectedRoute.road.toUpperCase()} · {weather} · {timeOfDay} · {selectedBus.name.toUpperCase()}</div>
