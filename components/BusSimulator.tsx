@@ -319,6 +319,23 @@ export default function BusSimulator() {
         bus.add(beam); bus.add(target); beam.target = target;
       }
     }
+    // Street lamps give the road a recognisable city-highway profile.
+    const streetLights: THREE.Group[] = [];
+    const poleMat = mat(0x4a5457, 0.62);
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0xffe4a0, emissive: 0xffc86a, emissiveIntensity: timeOfDay === "NIGHT" ? 2.4 : 0.18 });
+    for (let i = 0; i < 9; i++) {
+      for (const side of [-1, 1]) {
+        const lightGroup = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, 5.8, 7), poleMat);
+        pole.position.y = 2.9; lightGroup.add(pole);
+        addBox(lightGroup, 1.15, 0.09, 0.1, poleMat, -side * 0.5, 5.7, 0);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.34), lampMat);
+        lamp.position.set(-side * 1.02, 5.62, 0); lightGroup.add(lamp);
+        lightGroup.position.set(side * 8.15, 0, 14 - i * 43);
+        scene.add(lightGroup); streetLights.push(lightGroup);
+      }
+    }
+
     // Ambient traffic uses a small pool of reusable vehicles.
     const trafficCars: THREE.Group[] = [];
     const trafficBrains: TrafficVehicle[] = [];
@@ -334,6 +351,20 @@ export default function BusSimulator() {
       trafficBrains.push({ x: car.position.x, z: car.position.z, speed: 28 + (i % 4) * 5, lane: i % 2 === 0 ? -1 : 1, changing: 0 });
     }
 
+    // Dynamic rain streaks use a single geometry to stay lightweight.
+    const rainDrops = weather === "RAIN" ? 240 : 0;
+    const rainGeometry = weather === "RAIN" ? new THREE.BufferGeometry() : null;
+    const rainPositions = weather === "RAIN" ? new Float32Array(rainDrops * 6) : null;
+    if (rainGeometry && rainPositions) {
+      for (let i = 0; i < rainDrops; i++) {
+        const offset = i * 6;
+        const x = (Math.random() - 0.5) * 28, y = Math.random() * 24 + 1, z = -70 + Math.random() * 95;
+        rainPositions.set([x, y, z, x - 0.12, y + 0.58, z], offset);
+      }
+      rainGeometry.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3).setUsage(THREE.DynamicDrawUsage));
+      scene.add(new THREE.LineSegments(rainGeometry, new THREE.LineBasicMaterial({ color: 0xc9e5f2, transparent: true, opacity: 0.5 })));
+    }
+
     const previous = gameRef.current;
     const physics: VehicleState = { speedKmh: previous?.speed ?? 0, steering: previous?.steer ?? 0, lateralPosition: previous?.x ?? 0, engineRpm: 650, gear: 0, damage: 0 };
     const state = {
@@ -345,6 +376,8 @@ export default function BusSimulator() {
       x: previous?.x ?? 0
     };
     gameRef.current = state;
+    physicsRef.current = physics;
+    let collisionCooldown = 0;
     let last = performance.now();
     let frame = 0;
     let raf = 0;
@@ -374,10 +407,17 @@ export default function BusSimulator() {
         bus.position.x = physics.lateralPosition;
         bus.rotation.z = -physics.steering * 0.055;
         const travel = state.speed * dt * 0.19;
-        state.distance += travel;
+        state.distance += state.speed * dt / 600;
+        collisionCooldown = Math.max(0, collisionCooldown - dt);
+        audioRef.current?.setEngine(state.speed, physics.engineRpm);
+        wheelMeshes.forEach((wheel) => { wheel.rotation.x -= travel * 1.65; });
         buildings.forEach((group) => {
           group.position.z += travel;
           if (group.position.z > 30) group.position.z -= 365;
+        });
+        streetLights.forEach((light) => {
+          light.position.z += travel;
+          if (light.position.z > 26) light.position.z -= 390;
         });
         roadsideTrees.forEach((tree) => {
           tree.position.z += travel;
@@ -392,10 +432,12 @@ export default function BusSimulator() {
           Object.assign(trafficBrains[i], brain);
           car.position.x = brain.x;
           car.position.z = brain.z;
-          if (hasPlayerCollision(bus.position.x, brain)) {
+          if (hasPlayerCollision(bus.position.x, brain) && collisionCooldown <= 0) {
             physics.speedKmh *= 0.48;
             physics.damage = Math.min(100, physics.damage + 8);
             state.speed = physics.speedKmh;
+            collisionCooldown = 1.1;
+            setNotice("COLLISION · DRIVE CAREFULLY");
           }
           if (car.position.z > 18) {
             car.position.z = -220 - (i * 17);
@@ -406,13 +448,34 @@ export default function BusSimulator() {
           }
         });
       }
+      if (rainPositions && rainGeometry) {
+        for (let i = 0; i < rainDrops; i++) {
+          const offset = i * 6;
+          rainPositions[offset + 1] -= dt * 26;
+          rainPositions[offset + 4] -= dt * 26;
+          rainPositions[offset] -= dt * 1.5;
+          rainPositions[offset + 3] -= dt * 1.5;
+          if (rainPositions[offset + 1] < 0) {
+            const x = (Math.random() - 0.5) * 28, y = 15 + Math.random() * 12, z = -70 + Math.random() * 95;
+            rainPositions.set([x, y, z, x - 0.12, y + 0.58, z], offset);
+          }
+        }
+        (rainGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      }
+      if (!routeReachedRef.current && state.distance >= selectedRoute.distance) {
+        routeReachedRef.current = true;
+        setRouteReached(true);
+        setPaused(true);
+        setNotice("DESTINATION REACHED · CLAIM YOUR FARE");
+      }
+      if (pausedRef.current) audioRef.current?.setEngine(0, 650);
       if (cameraRef.current === "CHASE") {
         const desired = new THREE.Vector3(bus.position.x * 0.55, 5.1, 13.8);
         camera3d.position.lerp(desired, 0.08);
         camera3d.lookAt(bus.position.x * 0.35, 1.7, -7);
       } else {
-        camera3d.position.set(bus.position.x - 0.45, 2.68, 3.15);
-        camera3d.lookAt(bus.position.x - 0.45, 2.45, -24);
+        camera3d.position.set(bus.position.x - 0.45, 2.72, 2.75);
+        camera3d.lookAt(bus.position.x - 0.45, 2.34, -24);
       }
       if (frame++ % 8 === 0) {
         setSpeed(Math.round(state.speed));
@@ -430,22 +493,28 @@ export default function BusSimulator() {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
       renderer.dispose();
+      physicsRef.current = null;
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
           object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((material) => material.dispose());
+          materials.forEach((material) => {
+            material.dispose();
+            if (material instanceof THREE.MeshBasicMaterial && material.map) material.map.dispose();
+          });
         }
       });
       if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement);
     };
-  }, [quality, traffic, weather, timeOfDay, progress.selectedBus]);
+  }, [quality, traffic, weather, timeOfDay, progress.selectedBus, routeId]);
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       keys.current[key] = true;
+      if (!event.repeat && ["ArrowUp", "w", "ArrowDown", "s"].includes(key)) audioRef.current?.startEngine();
+      if (!event.repeat && ["ArrowLeft", "ArrowRight", "a", "d"].includes(key)) { audioRef.current?.startEngine(); audioRef.current?.indicator(); }
       if (event.key === " " && !event.repeat) setPaused((value) => !value);
     };
     const up = (event: KeyboardEvent) => {
@@ -492,6 +561,8 @@ export default function BusSimulator() {
 
   const setDriveKey = (key: string, pressed: boolean) => {
     keys.current[key] = pressed;
+    if (pressed && ["w", "s"].includes(key)) audioRef.current?.startEngine();
+    if (pressed && ["a", "d"].includes(key)) { audioRef.current?.startEngine(); audioRef.current?.indicator(); }
   };
 
   const honk = () => {
