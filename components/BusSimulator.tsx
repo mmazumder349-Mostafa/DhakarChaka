@@ -289,7 +289,8 @@ export default function BusSimulator() {
         const backward = keys.current.ArrowDown || keys.current.s;
         const left = keys.current.ArrowLeft || keys.current.a;
         const right = keys.current.ArrowRight || keys.current.d;
-        const result = stepBusPhysics(physics, { throttle: !!forward, brake: !!backward, steer: (left ? 1 : 0) - (right ? 1 : 0) }, dt);
+        const activeBus = GARAGE_BUSES.find((item) => item.id === progress.selectedBus) ?? GARAGE_BUSES[0];
+        const result = stepBusPhysics(physics, { throttle: !!forward, brake: !!backward, steer: (left ? 1 : 0) - (right ? 1 : 0), maxSpeed: activeBus.topSpeed }, dt);
         Object.assign(physics, result);
         state.speed = physics.speedKmh;
         state.steer = physics.steering;
@@ -362,7 +363,7 @@ export default function BusSimulator() {
       });
       if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement);
     };
-  }, [quality, traffic, weather, timeOfDay]);
+  }, [quality, traffic, weather, timeOfDay, progress.selectedBus]);
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
@@ -396,9 +397,9 @@ export default function BusSimulator() {
     const next = { ...progress, coins: progress.coins + reward.coins, xp: progress.xp + reward.xp, trips: progress.trips + 1 };
     setProgress(next);
     saveProgress(next);
-    setNotice(`TRIP COMPLETE · +${reward.coins} COINS · +${reward.xp} XP`);
     setPassengers(0);
     resetDrive();
+    setNotice(`TRIP COMPLETE · +${reward.coins} COINS · +${reward.xp} XP`);
   };
 
   const buyBus = (busId: string) => {
