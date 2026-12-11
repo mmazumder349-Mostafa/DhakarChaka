@@ -1,6 +1,14 @@
 # Dhakar Chaka
 
-A Next.js + Three.js browser-based Bangladesh bus simulator prototype.
+A Next.js + Three.js browser-based Bangladesh bus driving game. It is designed to deploy directly from this GitHub repository to Vercel.
+
+## Deploy on Vercel
+
+1. Sign in to Vercel and choose **Add New → Project**.
+2. Import `mmazumder349-Mostafa/DhakarChaka` from GitHub.
+3. Keep the detected Next.js framework and default build settings.
+4. Select **Deploy**. No database or environment variables are required for the local game systems.
+5. After a successful deploy, open the Vercel URL. Future pushes to `main` will trigger new deployments when the Git integration is enabled.
 
 ## Run locally
 
@@ -11,27 +19,24 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Current systems
+## Implemented game systems
 
-- Procedural Three.js road, sidewalks, buildings, roadside trees and pooled traffic.
-- Low-poly bus with chase/cockpit camera, keyboard and touch controls.
-- Lightweight bus acceleration, braking, speed-sensitive steering, gear/RPM and off-road damage model (`lib/vehicle-physics.ts`).
-- Traffic lane-change behaviour and collision response (`lib/traffic-ai.ts`).
-- Graphics presets LOW/MEDIUM/HIGH/ULTRA and traffic density LOW/MEDIUM/HIGH.
-- Day/sunset/night lighting plus clear/rain/fog environment presets.
-- Bangladesh route list across Dhaka, Chattogram, Rajshahi, Rangpur, Khulna, Sylhet, Barishal, Cumilla and Mymensingh.
-- Local driver name and best-score storage in the browser.
+- Three.js 3D road, city blocks, roadside trees, street lamps and pooled traffic.
+- Rebuilt low-poly coach with open cabin windows, visible passenger seats, route board, headlights, grille, wheel hubs and cockpit.
+- Chase and cockpit cameras.
+- Keyboard and touch steering, accelerator, brake, horn and pause.
+- Arcade vehicle physics with speed-sensitive steering, gears, RPM, off-road damage and collision cooldown.
+- Day, sunset and night lighting; clear, rain streak and fog settings; wet-road material response.
+- City-specific building palettes and selectable routes across Dhaka, Chattogram, Feni, Rajshahi, Rangpur, Khulna, Sylhet, Barishal, Cumilla and Mymensingh.
+- Journey distance/progress, passenger boarding, destination arrival and fare rewards.
+- Local garage with bus ownership, selection, top-speed differences, coins, XP and trip history.
+- Local driver profile and best-score persistence in the browser.
+- LOW/MEDIUM/HIGH/ULTRA graphics presets to help older computers.
 
-## Online leaderboard backend setup
+## Online leaderboard backend
 
-1. Create a Supabase project.
-2. Run `supabase/schema.sql` in the Supabase SQL Editor.
-3. Copy `.env.example` to `.env.local` and fill in your project URL and keys.
-4. Add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Vercel Environment Variables (server-only; never use a NEXT_PUBLIC prefix for the service role key).
-5. Redeploy. The leaderboard API is available at `/api/leaderboard`.
+The repository includes an API foundation for a Supabase leaderboard. It is optional and does not block Vercel deployment. To activate it, create a Supabase project, run `supabase/schema.sql`, and add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Vercel Environment Variables. Never expose the service role key with a `NEXT_PUBLIC_` prefix.
 
-The API is scaffolding until the Supabase project and environment variables are configured. The current UI does not yet provide a complete authenticated online profile or display a live global leaderboard.
+## Current limitations
 
-## Honest limitations
-
-This is an early browser prototype, not a finished simulator. City routes still share a procedural placeholder road rather than geographically accurate individual maps/landmarks. The physics and traffic logic are lightweight arcade models, not a full vehicle dynamics or robust traffic simulation. Weather presets currently change atmosphere/lighting; they do not yet implement full rain particles, wet-road reflections or fog-volume effects. The bus interior/passenger system, animated indicators, full engine audio, garage progression and account UI remain incomplete. No real browser playtest or successful production build is claimed until CI confirms it.
+This is an evolving browser game, not a full commercial simulator. Roads and neighbourhoods are procedural representations, not surveyed 1:1 city maps. Vehicle handling is lightweight arcade physics; the bus cabin uses low-poly passenger models. Rain uses simple streak particles and the sound is synthesised with the browser Web Audio API. The driver profile, garage and progression are saved on the current browser/device; online accounts, cloud saves and a public multiplayer leaderboard are not yet connected. Test the deployed build on both desktop and mobile before sharing it widely.
