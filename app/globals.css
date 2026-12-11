@@ -151,3 +151,9 @@ select option{background:#142831}
   .real-map-actions .real-map-close{width:29px;height:29px;font-size:20px}
   .real-map-info{font-size:8px;max-width:calc(100% - 16px)}
 }
+
+
+.real-map-route-message{position:absolute;z-index:4;right:14px;top:106px;max-width:min(390px,calc(100% - 28px));padding:9px 12px;border:1px solid rgba(10,53,67,.15);border-radius:8px;background:rgba(255,255,255,.94);color:#174657;font:700 10px 'Hind Siliguri',sans-serif;box-shadow:0 5px 18px rgba(0,0,0,.12)}
+.real-map-route-message small{display:block;margin-top:3px;font:500 9px 'Hind Siliguri',sans-serif;color:#61757c}
+.real-map-actions button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.real-map-route-message{top:90px;right:8px;max-width:calc(100% - 16px);font-size:9px}}
