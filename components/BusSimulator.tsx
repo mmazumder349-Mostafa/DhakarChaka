@@ -7,6 +7,7 @@ import { stepBusPhysics, type VehicleState } from "@/lib/vehicle-physics";
 import { updateTraffic, hasPlayerCollision, type TrafficVehicle } from "@/lib/traffic-ai";
 import { environmentPalette, type Weather, type TimeOfDay } from "@/lib/environment";
 import { GARAGE_BUSES, loadProgress, saveProgress, rewardForTrip, type DriverProgress } from "@/lib/progression";
+import { BusAudio } from "@/lib/audio";
 
 type Quality = "LOW" | "MEDIUM" | "HIGH" | "ULTRA";
 type Traffic = "LOW" | "MEDIUM" | "HIGH";
@@ -34,6 +35,10 @@ export default function BusSimulator() {
   const [garageOpen, setGarageOpen] = useState(false);
   const [progress, setProgress] = useState<DriverProgress>({ coins: 0, trips: 0, xp: 0, selectedBus: "classic", ownedBusIds: ["classic"] });
   const [passengers, setPassengers] = useState(8);
+  const [routeReached, setRouteReached] = useState(false);
+  const audioRef = useRef<BusAudio | null>(null);
+  const physicsRef = useRef<VehicleState | null>(null);
+  const routeReachedRef = useRef(false);
   const [driverName, setDriverName] = useState("Guest Driver");
   const [bestScore, setBestScore] = useState(0);
   const [notice, setNotice] = useState("ENGINE READY · START YOUR JOURNEY");
@@ -43,6 +48,14 @@ export default function BusSimulator() {
   pausedRef.current = paused;
   cameraRef.current = camera;
   const selectedRoute = ROUTES.find((route) => route.id === routeId) ?? ROUTES[0];
+  const selectedBus = GARAGE_BUSES.find((bus) => bus.id === progress.selectedBus) ?? GARAGE_BUSES[0];
+  const routeProgress = Math.min(100, Math.round((distance / selectedRoute.distance) * 100));
+
+  useEffect(() => {
+    const audio = new BusAudio();
+    audioRef.current = audio;
+    return () => { audio.dispose(); audioRef.current = null; };
+  }, []);
 
   useEffect(() => {
     const savedName = localStorage.getItem("dc-driver");
@@ -69,6 +82,15 @@ export default function BusSimulator() {
       gameRef.current.distance = 0;
       gameRef.current.steer = 0;
     }
+    if (physicsRef.current) {
+      physicsRef.current.speedKmh = 0;
+      physicsRef.current.steering = 0;
+      physicsRef.current.lateralPosition = 0;
+      physicsRef.current.engineRpm = 650;
+      physicsRef.current.gear = 0;
+    }
+    routeReachedRef.current = false;
+    setRouteReached(false);
     setSpeed(0);
     setDistance(0);
     setPaused(false);
@@ -103,7 +125,7 @@ export default function BusSimulator() {
     scene.add(sun);
 
     const mat = (color: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
-    const asphalt = mat(0x343b40);
+    const asphalt = new THREE.MeshStandardMaterial({ color: palette.road, roughness: palette.roadRoughness, metalness: palette.roadMetalness });
     const concrete = mat(0x969b96);
     const grass = mat(0x718b58);
     const white = mat(0xf2eee0);
@@ -136,6 +158,8 @@ export default function BusSimulator() {
       edge.position.set(x, 0.025, -150);
       scene.add(edge);
     }
+    addBox(scene, 0.12, 0.035, 360, yellow, -0.12, 0.035, -150);
+    addBox(scene, 0.12, 0.035, 360, yellow, 0.12, 0.035, -150);
     const roadDashes: THREE.Mesh[] = [];
     for (const x of [-3, 3]) {
       for (let z = 24; z > -330; z -= 13) {
@@ -148,7 +172,15 @@ export default function BusSimulator() {
 
     // Repeating city blocks create depth without expensive imported assets.
     const buildings: THREE.Group[] = [];
-    const buildingColors = [0xc6b9a1, 0x9aa9ad, 0xd0c6b2, 0x8f9c91, 0xb9a3a0, 0xd2d0c4];
+    const cityPalettes: Record<string, number[]> = {
+      Dhaka: [0xb7b0a4, 0x9baeb2, 0xd1c6b2, 0x7e9292, 0xc3a7a0],
+      Chattogram: [0xb8c0bd, 0x9aa6ad, 0xc8b89e, 0x7d9290, 0xb2b9bd],
+      Feni: [0xc7b99d, 0x8fa69a, 0xd8cdb8, 0x9aada2, 0xbca68b],
+      Sylhet: [0xb9c2a7, 0x91a89a, 0xd2cbb4, 0x849b89, 0xb4b9a0],
+      Rajshahi: [0xc6b69d, 0xa8a79a, 0xd6c6ac, 0x929b8b, 0xb5a28e],
+      Khulna: [0xb5b9aa, 0x91a69d, 0xc6bda5, 0x81968a, 0xaab6ac]
+    };
+    const buildingColors = cityPalettes[selectedRoute.city] ?? [0xc6b9a1, 0x9aa9ad, 0xd0c6b2, 0x8f9c91, 0xb9a3a0];
     for (let i = 0; i < 42; i++) {
       const group = new THREE.Group();
       const z = 18 - i * 8.7;
