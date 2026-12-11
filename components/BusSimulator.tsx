@@ -35,9 +35,21 @@ export default function BusSimulator() {
   useEffect(() => {
     const savedName = localStorage.getItem("dc-driver");
     const savedBest = Number(localStorage.getItem("dc-best") || 0);
+    const savedQuality = localStorage.getItem("dc-quality");
+    const savedTraffic = localStorage.getItem("dc-traffic");
+    const savedCamera = localStorage.getItem("dc-camera");
     if (savedName) setDriverName(savedName);
-    setBestScore(savedBest);
+    if (Number.isFinite(savedBest)) setBestScore(savedBest);
+    if (savedQuality === "LOW" || savedQuality === "MEDIUM" || savedQuality === "HIGH" || savedQuality === "ULTRA") setQuality(savedQuality);
+    if (savedTraffic === "LOW" || savedTraffic === "MEDIUM" || savedTraffic === "HIGH") setTraffic(savedTraffic);
+    if (savedCamera === "CHASE" || savedCamera === "COCKPIT") setCamera(savedCamera);
   }, []);
+
+  useEffect(() => {
+    localStorage.setItem("dc-quality", quality);
+    localStorage.setItem("dc-traffic", traffic);
+    localStorage.setItem("dc-camera", camera);
+  }, [quality, traffic, camera]);
 
   const resetDrive = useCallback(() => {
     if (gameRef.current) {
@@ -277,7 +289,7 @@ export default function BusSimulator() {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       keys.current[key] = true;
-      if (event.key === " ") setPaused((value) => !value);
+      if (event.key === " " && !event.repeat) setPaused((value) => !value);
     };
     const up = (event: KeyboardEvent) => {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
