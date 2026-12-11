@@ -29,8 +29,8 @@ export default function RealMapView({ route, geography, onClose }: Props) {
         const maplibre = await import("maplibre-gl");
         if (cancelled || !containerRef.current) return;
 
-        const startPoint = geography?.start ?? [90.412, 23.78];
-        const endPoint = geography?.end ?? startPoint;
+        const startPoint: [number, number] = geography?.start ?? [90.412, 23.78];
+        const endPoint: [number, number] = geography?.end ?? startPoint;
         map = new maplibre.Map({
           container: containerRef.current,
           style: STYLE_URL,
@@ -40,7 +40,6 @@ export default function RealMapView({ route, geography, onClose }: Props) {
           bearing: 0,
           maxZoom: 17,
           minZoom: 5,
-          attributionControl: true,
           cooperativeGestures: true,
           maxTileCacheSize: 96,
           fadeDuration: 150
@@ -126,12 +125,12 @@ export default function RealMapView({ route, geography, onClose }: Props) {
 
   const fitJourney = () => {
     if (!mapRef.current || !geography) return;
-    const maplibreBounds = geography.start;
+    const maplibreBounds: [[number, number], [number, number]] = [
+      [Math.min(geography.start[0], geography.end[0]), Math.min(geography.start[1], geography.end[1])],
+      [Math.max(geography.start[0], geography.end[0]), Math.max(geography.start[1], geography.end[1])]
+    ];
     void mapRef.current.fitBounds(
-      [
-        [Math.min(maplibreBounds[0], geography.end[0]), Math.min(maplibreBounds[1], geography.end[1])],
-        [Math.max(maplibreBounds[0], geography.end[0]), Math.max(maplibreBounds[1], geography.end[1])]
-      ],
+      maplibreBounds,
       { padding: { top: 130, right: 80, bottom: 120, left: 80 }, maxZoom: 14.4, duration: 800 }
     );
   };
