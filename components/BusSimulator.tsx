@@ -538,6 +538,7 @@ export default function BusSimulator() {
   }, [distance, bestScore]);
 
   const finishTrip = () => {
+    if (!routeReachedRef.current) { setNotice("REACH YOUR DESTINATION BEFORE CLAIMING FARE"); return; }
     const reward = rewardForTrip(selectedRoute.fare * passengers, Math.max(distance, 1));
     const next = { ...progress, coins: progress.coins + reward.coins, xp: progress.xp + reward.xp, trips: progress.trips + 1 };
     setProgress(next);
@@ -567,23 +568,9 @@ export default function BusSimulator() {
 
   const honk = () => {
     try {
-      const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioContextClass) return;
-      const context = new AudioContextClass();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "sawtooth";
-      oscillator.frequency.setValueAtTime(390, context.currentTime);
-      oscillator.frequency.setValueAtTime(330, context.currentTime + 0.22);
-      gain.gain.setValueAtTime(0.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.13, context.currentTime + 0.025);
-      gain.gain.setValueAtTime(0.13, context.currentTime + 0.38);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.48);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.5);
-      oscillator.onended = () => void context.close();
+      audioRef.current?.startEngine();
+      audioRef.current?.horn();
+      setNotice("HORN · CLEAR THE ROAD");
     } catch {
       setNotice("HORN AUDIO IS NOT AVAILABLE IN THIS BROWSER");
     }
@@ -613,8 +600,10 @@ export default function BusSimulator() {
       <section className="route-panel glass-panel">
         <div className="eyebrow">YOUR NEXT JOURNEY</div>
         <div className="route-title">{selectedRoute.from}<span> → </span>{selectedRoute.to}</div>
-        <div className="route-meta"><span>📍 {selectedRoute.city}</span><span>◷ {selectedRoute.distance} KM</span><span>৳ {selectedRoute.fare}</span></div>
-        <select value={routeId} onChange={(event) => { setRouteId(event.target.value); setNotice("ROUTE UPDATED · READY TO DRIVE"); }}>
+        <div className="route-meta"><span>📍 {selectedRoute.city}</span><span>◷ {selectedRoute.distance} KM</span><span>৳ {selectedRoute.fare}/ticket</span></div>
+        <div className="route-progress"><div style={{ width: String(routeProgress) + "%" }} /></div>
+        <div className="route-progress-label"><span>JOURNEY PROGRESS</span><b>{routeProgress}%</b></div>
+        <select value={routeId} onChange={(event) => { setRouteId(event.target.value); routeReachedRef.current = false; setRouteReached(false); resetDrive(); setNotice("ROUTE UPDATED · READY TO DRIVE"); }}>
           {ROUTES.map((route) => <option key={route.id} value={route.id}>{route.city} · {route.from} → {route.to}</option>)}
         </select>
       </section>
@@ -622,10 +611,12 @@ export default function BusSimulator() {
       <section className="status-panel glass-panel">
         <div className="status-label">LIVE TELEMETRY <span className="live-dot" /></div>
         <div className="speed-row"><strong>{speed}</strong><span>KM/H</span></div>
-        <div className="telemetry-line"><span>TRIP DISTANCE</span><b>{distance.toFixed(1)} km</b></div>
+        <div className="telemetry-line"><span>TRIP DISTANCE</span><b>{distance.toFixed(1)} / {selectedRoute.distance} km</b></div>
         <div className="telemetry-line"><span>BEST SCORE</span><b>{bestScore.toLocaleString()}</b></div>
         <div className="gear-row"><span className="gear-active">{gear === 0 ? "N" : `D${gear}`}</span><span>{rpm} RPM</span><span>ENGINE ON</span></div>
         <div className="telemetry-line"><span>BODY CONDITION</span><b>{Math.max(0, 100 - damage)}%</b></div>
+        <div className="telemetry-line"><span>PASSENGERS</span><b>{passengers}/30</b></div>
+        <div className="telemetry-line"><span>TRIPS · XP</span><b>{progress.trips} · {progress.xp}</b></div>
       </section>
 
       <div className="drive-notice">{paused ? "Ⅱ  PAUSED" : notice}</div>
@@ -634,8 +625,8 @@ export default function BusSimulator() {
         <div className="control-hint glass-panel"><b>KEYBOARD</b><span>W / ↑ ACCELERATE</span><span>S / ↓ BRAKE</span><span>A D / ← → STEER</span><span>SPACE PAUSE</span></div>
         <div className="drive-actions">
           <button className="hud-button horn-button" onClick={honk}>♬ HORN</button>
-          <button className="hud-button" onClick={() => { setPassengers((count) => Math.min(30, count + 5)); setNotice("PASSENGERS BOARDED · CHECK YOUR MIRRORS"); }}>＋ PASSENGERS</button>
-          <button className="hud-button" onClick={finishTrip}>FINISH TRIP</button>
+          <button className="hud-button" onClick={() => { if (speed > 5) { setNotice("STOP THE BUS TO BOARD PASSENGERS"); return; } setPassengers((count) => Math.min(30, count + 5)); setNotice("5 PASSENGERS BOARDED · TICKETS READY"); }}>＋ BOARD</button>
+          <button className="hud-button" disabled={!routeReached} onClick={finishTrip}>৳ CLAIM FARE</button>
           <button className="hud-button" onClick={() => { setCamera(camera === "CHASE" ? "COCKPIT" : "CHASE"); setNotice(camera === "CHASE" ? "COCKPIT CAMERA" : "CHASE CAMERA"); }}>◉ {camera === "CHASE" ? "CHASE CAM" : "COCKPIT"}</button>
           <button className="hud-button" onClick={() => setPaused((value) => !value)}>{paused ? "▶ RESUME" : "Ⅱ PAUSE"}</button>
           <button className="hud-button danger" onClick={resetDrive}>↻ RESET</button>
@@ -677,7 +668,7 @@ export default function BusSimulator() {
           <button className="touch-gas" onPointerDown={() => setDriveKey("w", true)} onPointerUp={() => setDriveKey("w", false)} onPointerLeave={() => setDriveKey("w", false)} onPointerCancel={() => setDriveKey("w", false)}>GAS</button>
         </div>
       </div>
-      <div className="city-tag"><span className="live-dot" /> {selectedRoute.city.toUpperCase()} · {selectedRoute.road.toUpperCase()} · {weather} · {timeOfDay}</div>
+      <div className="city-tag"><span className="live-dot" /> {selectedRoute.city.toUpperCase()} · {selectedRoute.road.toUpperCase()} · {weather} · {timeOfDay} · {selectedBus.name.toUpperCase()}</div>
       <div className="build-tag">EARLY ACCESS · 3D PROTOTYPE</div>
     </main>
   );
