@@ -217,6 +217,7 @@ export default function BusSimulator() {
     }
 
     const previous = gameRef.current;
+    const physics: VehicleState = { speedKmh: previous?.speed ?? 0, steering: previous?.steer ?? 0, lateralPosition: previous?.x ?? 0, engineRpm: 650, gear: 0, damage: 0 };
     const state = {
       speed: previous?.speed ?? 0,
       steer: previous?.steer ?? 0,
@@ -289,6 +290,9 @@ export default function BusSimulator() {
       if (frame++ % 8 === 0) {
         setSpeed(Math.round(state.speed));
         setDistance(Number(state.distance.toFixed(2)));
+        setRpm(Math.round(physics.engineRpm));
+        setGear(physics.gear);
+        setDamage(Math.round(physics.damage));
       }
       renderer.render(scene, camera3d);
     };
