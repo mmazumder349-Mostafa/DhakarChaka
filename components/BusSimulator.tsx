@@ -16,8 +16,6 @@ type Quality = "LOW" | "MEDIUM" | "HIGH" | "ULTRA";
 type Traffic = "LOW" | "MEDIUM" | "HIGH";
 type CameraMode = "CHASE" | "COCKPIT";
 
-const qualityScale: Record<Quality, number> = { LOW: 0.65, MEDIUM: 0.85, HIGH: 1, ULTRA: 1.35 };
-
 function readBrowserSetting(key: string): string | null {
   try { return typeof window === "undefined" ? null : window.localStorage.getItem(key); }
   catch { return null; }
