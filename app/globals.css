@@ -301,3 +301,63 @@ button{min-height:42px}
 .real-map-actions button{background:rgba(18,48,87,.82);border-color:rgba(190,224,255,.28)}
 .real-map-actions button:hover{border-color:#c5eaff;color:#d6f0ff}
 .real-map-info{border-color:rgba(124,166,211,.24);box-shadow:0 8px 25px rgba(7,25,53,.16)}
+
+
+/* Mobile-first game viewport: keep the actual driving scene visible. */
+@media (max-width: 760px) {
+  html, body { width:100%; height:100%; min-height:0; overflow:hidden; }
+  .game-shell { width:100%; height:100svh; min-height:0; max-height:100svh; overflow:hidden; }
+  .game-world { position:absolute; inset:0; }
+  .topbar { height:54px; min-height:54px; padding:6px 9px; gap:6px; }
+  .brand { flex:0 0 auto; font-size:13px; gap:6px; }
+  .brand-mark { width:30px; height:30px; }
+  .top-actions { flex:1 1 auto; min-width:0; display:flex; justify-content:flex-end; gap:4px; }
+  .top-actions .quiet-button, .top-actions .pwa-install-button { display:none; }
+  .top-actions .icon-button { width:34px; height:34px; flex:0 0 34px; }
+  .route-panel, .status-panel {
+    top:62px; width:auto; max-width:calc(50vw - 12px); max-height:22svh;
+    overflow:hidden; padding:7px 9px; border-radius:12px;
+    background:rgba(8,27,57,.72); backdrop-filter:blur(8px);
+  }
+  .route-panel { left:7px; right:auto; }
+  .status-panel { right:7px; left:auto; }
+  .route-panel .eyebrow, .status-panel .status-label { font-size:7px; letter-spacing:1px; }
+  .route-title { font-size:12px; line-height:1.2; margin:3px 0; }
+  .route-meta, .route-progress, .route-progress-label { display:none; }
+  .route-panel select { min-height:30px; height:30px; padding:3px 5px; font-size:9px; }
+  .status-panel .speed-row strong { font-size:30px; }
+  .status-panel .speed-row span { font-size:8px; }
+  .status-panel .telemetry-line, .status-panel .gear-row { display:none; }
+  .drive-notice { top:39%; max-width:82vw; font-size:8px; padding:7px 10px; }
+  .touch-controls { left:10px; right:10px; bottom:76px; }
+  .touch-controls button { width:49px; height:49px; border-radius:15px; }
+  .touch-controls .touch-horn { width:42px; height:42px; }
+  .bottom-hud { left:7px; right:7px; bottom:5px; }
+  .drive-actions { display:flex; flex-wrap:nowrap; gap:4px; }
+  .hud-button { min-width:0; flex:1 1 0; min-height:34px; padding:5px 4px; font-size:7px; }
+  .city-tag { bottom:132px; font-size:7px; max-width:94vw; }
+  .build-tag { display:none; }
+  .modal-backdrop { position:fixed; z-index:80; inset:0; padding:10px; display:flex; align-items:center; justify-content:center; }
+  .settings-modal { width:100%; max-width:480px; max-height:calc(100svh - 20px); overflow-y:auto; overscroll-behavior:contain; padding:16px; border-radius:18px; }
+  .modal-heading { margin-bottom:12px; }
+  .modal-heading h2 { font-size:21px; }
+  .settings-modal label { margin:10px 0 5px; }
+  .settings-modal select, .settings-modal input { min-height:42px; }
+}
+@media (max-width: 390px) {
+  .route-panel { max-width:48vw; }
+  .status-panel { max-width:42vw; }
+  .status-panel .speed-row strong { font-size:26px; }
+  .touch-controls { bottom:70px; }
+  .touch-controls button { width:45px; height:45px; }
+  .touch-controls .touch-horn { width:38px; height:38px; }
+  .city-tag { bottom:120px; }
+}
+@media (max-height: 560px) and (orientation:landscape) {
+  .route-panel, .status-panel { top:58px; max-height:28svh; }
+  .touch-controls { bottom:53px; }
+  .city-tag { bottom:105px; }
+  .bottom-hud { bottom:3px; }
+  .modal-backdrop { align-items:flex-start; overflow-y:auto; }
+  .settings-modal { max-height:none; margin:auto; }
+}
