@@ -19,6 +19,10 @@ export default function RealMapView({ route, geography, onClose }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [show3d, setShow3d] = useState(true);
+  const [routing, setRouting] = useState(false);
+  const [routeKm, setRouteKm] = useState<number | null>(null);
+  const [routeMessage, setRouteMessage] = useState("");
+  const [traceCoords, setTraceCoords] = useState<[number, number][] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,16 +127,114 @@ export default function RealMapView({ route, geography, onClose }: Props) {
     };
   }, [route.from, route.to, geography]);
 
+  const drawRoadRoute = (coordinates: [number, number][], distanceKm: number) => {
+    const map = mapRef.current;
+    if (!map || coordinates.length < 2) return;
+    const data = {
+      type: "Feature" as const,
+      properties: {},
+      geometry: { type: "LineString" as const, coordinates }
+    };
+    const existing = map.getSource("dc-road-route") as unknown as { setData: (value: typeof data) => void } | undefined;
+    if (existing) {
+      existing.setData(data);
+    } else {
+      map.addSource("dc-road-route", { type: "geojson", data });
+      map.addLayer({
+        id: "dc-road-route-casing",
+        type: "line",
+        source: "dc-road-route",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 4, 15, 10], "line-opacity": 0.96 }
+      });
+      map.addLayer({
+        id: "dc-road-route-line",
+        type: "line",
+        source: "dc-road-route",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#087fa8", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2, 15, 5], "line-opacity": 0.96 }
+      });
+    }
+    setTraceCoords(coordinates);
+    setRouteKm(distanceKm);
+    setRouteMessage("Road-following route loaded from OpenStreetMap road data.");
+    const xs = coordinates.map((point) => point[0]);
+    const ys = coordinates.map((point) => point[1]);
+    const bounds: [[number, number], [number, number]] = [
+      [Math.min(...xs), Math.min(...ys)],
+      [Math.max(...xs), Math.max(...ys)]
+    ];
+    map.fitBounds(bounds, { padding: { top: 130, right: 85, bottom: 130, left: 85 }, maxZoom: 14.4, duration: 800 });
+  };
+
+  const traceRoad = async () => {
+    if (!geography || routing) return;
+    const cacheKey = "dc-osrm-route-" + route.id;
+    const cached = sessionStorage.getItem(cacheKey);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached) as { coordinates?: [number, number][]; distanceKm?: number };
+        if (Array.isArray(parsed.coordinates) && parsed.coordinates.length > 1 && Number.isFinite(parsed.distanceKm)) {
+          drawRoadRoute(parsed.coordinates, parsed.distanceKm as number);
+          return;
+        }
+      } catch {
+        sessionStorage.removeItem(cacheKey);
+      }
+    }
+    const lastRequest = Number(sessionStorage.getItem("dc-osrm-last-request") || 0);
+    if (Date.now() - lastRequest < 1100) {
+      setRouteMessage("Please wait a moment before requesting another route.");
+      return;
+    }
+
+    setRouting(true);
+    setRouteMessage("Finding a drivable path along mapped roads…");
+    sessionStorage.setItem("dc-osrm-last-request", String(Date.now()));
+    try {
+      const [startLng, startLat] = geography.start;
+      const [endLng, endLat] = geography.end;
+      const url = "https://router.project-osrm.org/route/v1/driving/" +
+        startLng + "," + startLat + ";" + endLng + "," + endLat +
+        "?overview=full&geometries=geojson&steps=false&alternatives=false";
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("Road routing service is temporarily unavailable.");
+      const result = await response.json() as {
+        code?: string;
+        routes?: Array<{ distance: number; geometry?: { type: string; coordinates?: [number, number][] } }>;
+      };
+      const first = result.routes?.[0];
+      if (result.code !== "Ok" || !first?.geometry?.coordinates || first.geometry.coordinates.length < 2) {
+        throw new Error("No drivable road route was returned for these two points.");
+      }
+      const km = Math.round((first.distance / 1000) * 10) / 10;
+      const coordinates = first.geometry.coordinates;
+      sessionStorage.setItem(cacheKey, JSON.stringify({ coordinates, distanceKm: km }));
+      drawRoadRoute(coordinates, km);
+    } catch (cause) {
+      setRouteMessage(cause instanceof Error ? cause.message : "Could not calculate the road route.");
+    } finally {
+      setRouting(false);
+    }
+  };
+
   const fitJourney = () => {
     if (!mapRef.current || !geography) return;
-    const maplibreBounds: [[number, number], [number, number]] = [
+    if (traceCoords && traceCoords.length > 1) {
+      const xs = traceCoords.map((point) => point[0]);
+      const ys = traceCoords.map((point) => point[1]);
+      const bounds: [[number, number], [number, number]] = [
+        [Math.min(...xs), Math.min(...ys)],
+        [Math.max(...xs), Math.max(...ys)]
+      ];
+      mapRef.current.fitBounds(bounds, { padding: { top: 130, right: 85, bottom: 130, left: 85 }, maxZoom: 14.4, duration: 800 });
+      return;
+    }
+    const bounds: [[number, number], [number, number]] = [
       [Math.min(geography.start[0], geography.end[0]), Math.min(geography.start[1], geography.end[1])],
       [Math.max(geography.start[0], geography.end[0]), Math.max(geography.start[1], geography.end[1])]
     ];
-    void mapRef.current.fitBounds(
-      maplibreBounds,
-      { padding: { top: 130, right: 80, bottom: 120, left: 80 }, maxZoom: 14.4, duration: 800 }
-    );
+    mapRef.current.fitBounds(bounds, { padding: { top: 130, right: 80, bottom: 120, left: 80 }, maxZoom: 14.4, duration: 800 });
   };
 
   const focus3d = () => {
@@ -159,9 +261,10 @@ export default function RealMapView({ route, geography, onClose }: Props) {
         <div className="real-map-heading">
           <div className="real-map-kicker">REAL GEOGRAPHIC MAP · 3D BUILDING FOOTPRINTS</div>
           <h2>{route.from} <span>→</span> {route.to}</h2>
-          <p>{route.city} · {route.road} · {route.distance} km listed route estimate</p>
+          <p>{route.city} · {route.road} · {routeKm !== null ? routeKm + " km road route" : route.distance + " km listed estimate"}</p>
         </div>
         <div className="real-map-actions">
+          <button type="button" onClick={() => void traceRoad()} disabled={loading || routing || !geography}>{routing ? "TRACING…" : "TRACE ROAD"}</button>
           <button type="button" onClick={fitJourney}>FIT JOURNEY</button>
           <button type="button" onClick={focus3d}>3D CITY VIEW</button>
           <button type="button" onClick={toggle3d}>{show3d ? "HIDE 3D" : "SHOW 3D"}</button>
@@ -171,6 +274,7 @@ export default function RealMapView({ route, geography, onClose }: Props) {
       <div className="real-map-canvas" ref={containerRef} />
       {loading && <div className="real-map-status">LOADING REAL STREETS, WATERWAYS AND BUILDING FOOTPRINTS…</div>}
       {error && <div className="real-map-error">Map loading failed: {error}<br />Check the internet connection and reload the map.</div>}
+      {routeMessage && <div className="real-map-route-message">{routeMessage} <small>Routing uses the public OSRM demo server; it is community-operated and not guaranteed.</small></div>}
       <div className="real-map-info">
         <span><i className="dc-map-dot dc-map-dot-start" /> START</span>
         <span><i className="dc-map-dot dc-map-dot-end" /> DESTINATION</span>
