@@ -530,11 +530,26 @@ export default function BusSimulator() {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       keys.current[key] = false;
     };
+    const clearKeys = () => { keys.current = {}; };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setSettingsOpen(false);
+      setProfileOpen(false);
+      setGarageOpen(false);
+      if (realMapOpen) {
+        setRealMapOpen(false);
+        setPaused(pausedBeforeMapRef.current);
+      }
+    };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("keydown", escape);
+    window.addEventListener("blur", clearKeys);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("blur", clearKeys);
     };
   }, []);
 
