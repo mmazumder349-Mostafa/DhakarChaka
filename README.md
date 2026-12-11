@@ -7,8 +7,12 @@ A Next.js + Three.js browser-based Bangladesh bus driving game. It is designed t
 1. Sign in to Vercel and choose **Add New → Project**.
 2. Import `mmazumder349-Mostafa/DhakarChaka` from GitHub.
 3. Keep the detected Next.js framework and default build settings.
-4. Select **Deploy**. No database or environment variables are required for the local game systems.
+4. Select **Deploy**. No database or environment variables are required for the local game systems. Vercel HTTPS satisfies the secure-context requirement for PWA installation and service workers.
 5. After a successful deploy, open the Vercel URL. Future pushes to `main` will trigger new deployments when the Git integration is enabled.
+
+## Progressive Web App (PWA)
+
+The app includes a web manifest, navy-blue install icons, an install/help control, a same-origin service worker and a small offline fallback page. On Android/desktop Chrome, use **INSTALL APP** in the game header or the browser install command. On iPhone/iPad, use Safari **Share → Add to Home Screen**. Open the game once while online before trying the offline fallback. The offline mode keeps only the same-origin app shell and static assets; OpenStreetMap vector tiles and OSRM routing are intentionally not cached, so maps and road traces need a connection.
 
 ## Run locally
 
@@ -27,7 +31,8 @@ Open http://localhost:3000.
 - Geographic start/end anchors for all 23 listed routes in `lib/route-geography.ts`.
 - Rebuilt low-poly coach with open cabin windows, visible passenger seats, route board, headlights, grille, wheel hubs and cockpit.
 - Chase and cockpit cameras.
-- Keyboard and touch steering, accelerator, brake, horn and pause.
+- Keyboard and touch steering, pointer-captured accelerator/brake pedals, dedicated touch horn, pause and reset controls.
+- PWA install flow, mobile app icons, service worker app-shell caching and a clear offline fallback screen.
 - Arcade vehicle physics with speed-sensitive steering, gears, RPM, off-road damage and collision cooldown.
 - Day, sunset and night lighting; clear, rain streak and fog settings; wet-road material response.
 - City-specific building palettes and selectable routes across Dhaka, Chattogram, Feni, Rajshahi, Rangpur, Khulna, Sylhet, Barishal, Cumilla and Mymensingh.
