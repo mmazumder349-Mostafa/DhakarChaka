@@ -19,6 +19,7 @@ export default function RealMapView({ route, geography, onClose }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [show3d, setShow3d] = useState(true);
+  const show3dRef = useRef(true);
   const [routing, setRouting] = useState(false);
   const [routeKm, setRouteKm] = useState<number | null>(null);
   const [routeMessage, setRouteMessage] = useState("");
@@ -64,7 +65,7 @@ export default function RealMapView({ route, geography, onClose }: Props) {
               source: "versatiles-shortbread",
               "source-layer": "buildings",
               minzoom: 14,
-              layout: { visibility: show3d ? "visible" : "none" },
+              layout: { visibility: show3dRef.current ? "visible" : "none" },
               paint: {
                 "fill-extrusion-color": [
                   "interpolate", ["linear"], ["zoom"],
@@ -79,8 +80,8 @@ export default function RealMapView({ route, geography, onClose }: Props) {
             }, "building");
             // The flat footprint fill would cover the extruded walls if left above
             // the 3D layer. Swap the two base footprint layers with the extrusion.
-            if (map.getLayer("building")) map.setLayoutProperty("building", "visibility", show3d ? "none" : "visible");
-            if (map.getLayer("building:outline")) map.setLayoutProperty("building:outline", "visibility", show3d ? "none" : "visible");
+            if (map.getLayer("building")) map.setLayoutProperty("building", "visibility", show3dRef.current ? "none" : "visible");
+            if (map.getLayer("building:outline")) map.setLayoutProperty("building:outline", "visibility", show3dRef.current ? "none" : "visible");
           }
 
           const startMarker = document.createElement("div");
@@ -244,6 +245,7 @@ export default function RealMapView({ route, geography, onClose }: Props) {
   const focus3d = () => {
     if (!mapRef.current || !geography) return;
     setShow3d(true);
+    show3dRef.current = true;
     if (mapRef.current.getLayer("dhakar-chaka-buildings-3d")) {
       mapRef.current.setLayoutProperty("dhakar-chaka-buildings-3d", "visibility", "visible");
     }
@@ -253,7 +255,8 @@ export default function RealMapView({ route, geography, onClose }: Props) {
   };
 
   const toggle3d = () => {
-    const next = !show3d;
+    const next = !show3dRef.current;
+    show3dRef.current = next;
     setShow3d(next);
     if (mapRef.current?.getLayer("dhakar-chaka-buildings-3d")) {
       mapRef.current.setLayoutProperty("dhakar-chaka-buildings-3d", "visibility", next ? "visible" : "none");
