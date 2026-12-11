@@ -84,6 +84,7 @@ export default function BusSimulator() {
   }, [quality, traffic, camera]);
 
   const resetDrive = useCallback(() => {
+    keys.current = {};
     if (gameRef.current) {
       gameRef.current.speed = 0;
       gameRef.current.distance = 0;
