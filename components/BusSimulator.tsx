@@ -902,11 +902,11 @@ export default function BusSimulator() {
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark">DC</span><span>ঢাকার চাকা<small> BANGLADESH BUS SIMULATOR</small></span></a>
         <div className="top-actions">
-          <button className="quiet-button" onClick={() => setProfileOpen(true)}>♙ {driverName}</button>
-          <button className="quiet-button" onClick={() => setGarageOpen(true)}>GARAGE · ৳{progress.coins}</button>
-          <button className="quiet-button real-map-button" onClick={() => { pausedBeforeMapRef.current = paused; setPaused(true); setRealMapOpen(true); setNotice("REAL MAP VIEW · GAME PAUSED"); }}>▦ REAL MAP</button>
+          <button className="quiet-button" onClick={() => { setSettingsOpen(false); setGarageOpen(false); setRealMapOpen(false); setProfileOpen(true); }}>♙ {driverName}</button>
+          <button className="quiet-button" onClick={() => { setSettingsOpen(false); setProfileOpen(false); setRealMapOpen(false); setGarageOpen(true); }}>GARAGE · ৳{progress.coins}</button>
+          <button className="quiet-button real-map-button" onClick={() => { setSettingsOpen(false); setGarageOpen(false); setProfileOpen(false); pausedBeforeMapRef.current = paused; setPaused(true); setRealMapOpen(true); setNotice("REAL MAP VIEW · GAME PAUSED"); }}>▦ REAL MAP</button>
           <PWAInstallControl />
-          <button className="icon-button" aria-label="Settings" onClick={() => setSettingsOpen(true)}>⚙</button>
+          <button className="icon-button" aria-label="Settings" onClick={() => { setGarageOpen(false); setProfileOpen(false); setRealMapOpen(false); setSettingsOpen(true); }}>⚙</button>
         </div>
       </header>
 
