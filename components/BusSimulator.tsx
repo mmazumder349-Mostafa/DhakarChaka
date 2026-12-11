@@ -132,11 +132,13 @@ export default function BusSimulator() {
       edge.position.set(x, 0.025, -150);
       scene.add(edge);
     }
+    const roadDashes: THREE.Mesh[] = [];
     for (const x of [-3, 3]) {
       for (let z = 24; z > -330; z -= 13) {
         const dash = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.035, 6), yellow);
         dash.position.set(x, 0.035, z);
         scene.add(dash);
+        roadDashes.push(dash);
       }
     }
 
@@ -168,6 +170,7 @@ export default function BusSimulator() {
     // Roadside trees.
     const trunkMat = mat(0x70543b);
     const leafMat = mat(0x3f7048);
+    const roadsideTrees: THREE.Group[] = [];
     for (let i = 0; i < 34; i++) {
       for (const side of [-1, 1]) {
         const tree = new THREE.Group();
@@ -179,6 +182,7 @@ export default function BusSimulator() {
         tree.add(crown);
         tree.position.set(side * (11.3 + (i % 3)), 0, 16 - i * 11);
         scene.add(tree);
+        roadsideTrees.push(tree);
       }
     }
 
@@ -201,6 +205,36 @@ export default function BusSimulator() {
         bus.add(wheel);
       }
       addBox(bus, 0.08, 0.18, 0.55, mat(0xffe6a2), side * 1.55, 1.55, 3.62);
+    }
+    // Simple cockpit details: dashboard, steering wheel, driver and passenger seats.
+    const dashboardMat = mat(0x202a30, 0.5);
+    addBox(bus, 2.65, 0.38, 0.78, dashboardMat, 0, 2.25, -1.45);
+    addBox(bus, 0.9, 0.12, 0.35, mat(0x11191e), 0, 2.5, -1.35);
+    const steering = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 6, 18), mat(0x14191d));
+    steering.position.set(-0.72, 2.35, -0.72);
+    steering.rotation.x = Math.PI / 2.8;
+    bus.add(steering);
+    addBox(bus, 0.72, 0.95, 0.72, mat(0x343b3d), -0.72, 1.55, -0.15);
+    const seatMat = mat(0x343f43);
+    for (let row = 0; row < 3; row++) {
+      for (const side of [-1, 1]) {
+        const seatX = side * 0.72;
+        const seatZ = 1.35 - row * 1.2;
+        addBox(bus, 0.72, 0.78, 0.62, seatMat, seatX, 1.05, seatZ);
+        addBox(bus, 0.72, 0.82, 0.16, seatMat, seatX, 1.48, seatZ - 0.22);
+        // Low-poly passenger silhouettes visible through the side windows.
+        const passenger = new THREE.Group();
+        const skin = mat([0x9a684d, 0xb9825c, 0x704b3a][(row + (side > 0 ? 1 : 0)) % 3]);
+        const shirt = mat([0x9a3934, 0x315d78, 0x6d7541][(row + (side > 0 ? 2 : 0)) % 3]);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), skin);
+        head.position.y = 1.85;
+        passenger.add(head);
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 0.55, 7), shirt);
+        torso.position.y = 1.43;
+        passenger.add(torso);
+        passenger.position.set(seatX, 0, seatZ + 0.05);
+        bus.add(passenger);
+      }
     }
     bus.position.set(gameRef.current?.x ?? 0, 0, 5);
     scene.add(bus);
@@ -264,6 +298,14 @@ export default function BusSimulator() {
           group.position.z += travel;
           if (group.position.z > 30) group.position.z -= 365;
         });
+        roadsideTrees.forEach((tree) => {
+          tree.position.z += travel;
+          if (tree.position.z > 24) tree.position.z -= 390;
+        });
+        roadDashes.forEach((dash) => {
+          dash.position.z += travel;
+          if (dash.position.z > 28) dash.position.z -= 360;
+        });
         trafficCars.forEach((car, i) => {
           const brain = updateTraffic(trafficBrains[i], dt, state.speed);
           Object.assign(trafficBrains[i], brain);
@@ -288,8 +330,8 @@ export default function BusSimulator() {
         camera3d.position.lerp(desired, 0.08);
         camera3d.lookAt(bus.position.x * 0.35, 1.7, -7);
       } else {
-        camera3d.position.set(bus.position.x, 3.75, 6.65);
-        camera3d.lookAt(bus.position.x, 3.1, -16);
+        camera3d.position.set(bus.position.x - 0.45, 2.68, 3.15);
+        camera3d.lookAt(bus.position.x - 0.45, 2.45, -24);
       }
       if (frame++ % 8 === 0) {
         setSpeed(Math.round(state.speed));
