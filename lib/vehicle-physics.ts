@@ -20,11 +20,11 @@ export type PhysicsResult = VehicleState & { collided: boolean };
 // for a full tyre/suspension simulation.
 export function stepBusPhysics(state: VehicleState, input: DriverInput, dt: number): PhysicsResult {
   const mass = 11800;
-  const maxEngineForce = 18500;
+  const maxEngineForce = 46250; // 2.5x acceleration force
   const serviceBrakeForce = 39000;
   const rollingResistance = 850;
-  const maxSpeed = Math.max(40, Math.min(130, input.maxSpeed ?? 105));
-  const aeroDrag = 0.72 * state.speedKmh * state.speedKmh;
+  const maxSpeed = Math.max(40, Math.min(300, input.maxSpeed ?? 262));
+  const aeroDrag = 0.12 * state.speedKmh * state.speedKmh; // retuned for the 2.5x higher coach speed envelope
   const speedMs = state.speedKmh / 3.6;
   const engineForce = input.throttle && state.speedKmh < maxSpeed ? maxEngineForce * Math.max(0.25, 1 - state.speedKmh / (maxSpeed + 40)) : 0;
   const brakeForce = input.brake ? serviceBrakeForce : 0;
