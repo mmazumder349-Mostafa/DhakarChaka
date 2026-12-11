@@ -18,6 +18,16 @@ type CameraMode = "CHASE" | "COCKPIT";
 
 const qualityScale: Record<Quality, number> = { LOW: 0.65, MEDIUM: 0.85, HIGH: 1, ULTRA: 1.35 };
 
+function readBrowserSetting(key: string): string | null {
+  try { return typeof window === "undefined" ? null : window.localStorage.getItem(key); }
+  catch { return null; }
+}
+
+function writeBrowserSetting(key: string, value: string) {
+  try { if (typeof window !== "undefined") window.localStorage.setItem(key, value); }
+  catch { /* Device settings are optional; the game remains playable. */ }
+}
+
 export default function BusSimulator() {
   const hostRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<{ speed: number; steer: number; distance: number; running: boolean; camera: CameraMode; x: number } | null>(null);
@@ -65,11 +75,12 @@ export default function BusSimulator() {
   }, []);
 
   useEffect(() => {
-    const savedName = localStorage.getItem("dc-driver");
-    const savedBest = Number(localStorage.getItem("dc-best") || 0);
-    const savedQuality = localStorage.getItem("dc-quality");
-    const savedTraffic = localStorage.getItem("dc-traffic");
-    const savedCamera = localStorage.getItem("dc-camera");
+    setProgress(loadProgress());
+    const savedName = readBrowserSetting("dc-driver");
+    const savedBest = Number(readBrowserSetting("dc-best") || 0);
+    const savedQuality = readBrowserSetting("dc-quality");
+    const savedTraffic = readBrowserSetting("dc-traffic");
+    const savedCamera = readBrowserSetting("dc-camera");
     if (savedName) setDriverName(savedName);
     if (Number.isFinite(savedBest)) setBestScore(savedBest);
     if (savedQuality === "LOW" || savedQuality === "MEDIUM" || savedQuality === "HIGH" || savedQuality === "ULTRA") setQuality(savedQuality);
@@ -78,9 +89,9 @@ export default function BusSimulator() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("dc-quality", quality);
-    localStorage.setItem("dc-traffic", traffic);
-    localStorage.setItem("dc-camera", camera);
+    writeBrowserSetting("dc-quality", quality);
+    writeBrowserSetting("dc-traffic", traffic);
+    writeBrowserSetting("dc-camera", camera);
   }, [quality, traffic, camera]);
 
   const resetDrive = useCallback(() => {
@@ -560,7 +571,7 @@ export default function BusSimulator() {
     const best = Math.max(bestScore, Math.floor(distance * 10));
     if (best > bestScore) {
       setBestScore(best);
-      localStorage.setItem("dc-best", String(best));
+      writeBrowserSetting("dc-best", String(best));
     }
   }, [distance, bestScore]);
 
@@ -606,7 +617,7 @@ export default function BusSimulator() {
   const saveDriver = () => {
     const clean = driverName.trim().slice(0, 22) || "Guest Driver";
     setDriverName(clean);
-    localStorage.setItem("dc-driver", clean);
+    writeBrowserSetting("dc-driver", clean);
     setProfileOpen(false);
     setNotice(`WELCOME BACK, ${clean.toUpperCase()}`);
   };
