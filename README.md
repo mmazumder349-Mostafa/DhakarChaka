@@ -22,7 +22,8 @@ Open http://localhost:3000.
 ## Implemented game systems
 
 - Three.js 3D coach scene with procedural road traffic, roadside scenery, street lamps and cockpit.
-- Real Map view using the OpenStreetMap Foundation Shortbread vector map: mapped street network, waterways, parks/land use, place labels and real building footprints; route start/end markers and optional low-poly 3D building extrusion.
+- Real Map view using OpenStreetMap Foundation Shortbread vector tiles: mapped street network, waterways, parks/land use, place labels and building footprints, with optional low-poly 3D extrusion.
+- Optional **TRACE ROAD** route geometry from the OSRM public demo server, fetched only on demand and cached in the current browser session.
 - Geographic start/end anchors for all 23 listed routes in `lib/route-geography.ts`.
 - Rebuilt low-poly coach with open cabin windows, visible passenger seats, route board, headlights, grille, wheel hubs and cockpit.
 - Chase and cockpit cameras.
