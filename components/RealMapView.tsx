@@ -77,6 +77,10 @@ export default function RealMapView({ route, geography, onClose }: Props) {
                 "fill-extrusion-vertical-gradient": true
               }
             }, "building");
+            // The flat footprint fill would cover the extruded walls if left above
+            // the 3D layer. Swap the two base footprint layers with the extrusion.
+            if (map.getLayer("building")) map.setLayoutProperty("building", "visibility", show3d ? "none" : "visible");
+            if (map.getLayer("building:outline")) map.setLayoutProperty("building:outline", "visibility", show3d ? "none" : "visible");
           }
 
           const startMarker = document.createElement("div");
@@ -243,6 +247,8 @@ export default function RealMapView({ route, geography, onClose }: Props) {
     if (mapRef.current.getLayer("dhakar-chaka-buildings-3d")) {
       mapRef.current.setLayoutProperty("dhakar-chaka-buildings-3d", "visibility", "visible");
     }
+    if (mapRef.current.getLayer("building")) mapRef.current.setLayoutProperty("building", "visibility", "none");
+    if (mapRef.current.getLayer("building:outline")) mapRef.current.setLayoutProperty("building:outline", "visibility", "none");
     mapRef.current.flyTo({ center: geography.start, zoom: 15.2, pitch: 62, bearing: 16, duration: 900 });
   };
 
@@ -252,6 +258,8 @@ export default function RealMapView({ route, geography, onClose }: Props) {
     if (mapRef.current?.getLayer("dhakar-chaka-buildings-3d")) {
       mapRef.current.setLayoutProperty("dhakar-chaka-buildings-3d", "visibility", next ? "visible" : "none");
     }
+    if (mapRef.current?.getLayer("building")) mapRef.current.setLayoutProperty("building", "visibility", next ? "none" : "visible");
+    if (mapRef.current?.getLayer("building:outline")) mapRef.current.setLayoutProperty("building:outline", "visibility", next ? "none" : "visible");
     mapRef.current?.easeTo({ pitch: next ? 55 : 25, duration: 500 });
   };
 
@@ -282,7 +290,8 @@ export default function RealMapView({ route, geography, onClose }: Props) {
       </div>
       <div className="real-map-credit">
         © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> ·
-        <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noreferrer">ODbL</a>
+        <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noreferrer">ODbL</a> ·
+        <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Report a map issue</a>
       </div>
     </section>
   );
