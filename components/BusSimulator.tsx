@@ -190,10 +190,10 @@ export default function BusSimulator() {
     const bus = new THREE.Group();
     const bodyMat = mat(0x0b6790, 0.55);
     const roofMat = mat(0xe7e8e5, 0.55);
+    const glass = mat(0x183b4c, 0.25);
     addBox(bus, 3.05, 1.55, 7.2, bodyMat, 0, 1.65, 0);
     addBox(bus, 2.88, 1.25, 4.7, roofMat, 0, 3.02, -0.15);
     addBox(bus, 2.9, 0.18, 7.1, mat(0xf0c43d), 0, 2.45, 0);
-    const glass = mat(0x183b4c, 0.25);
     addBox(bus, 2.68, 0.92, 0.08, glass, 0, 3.05, 2.25);
     addBox(bus, 2.68, 0.82, 0.08, glass, 0, 3.02, -2.45);
     for (const side of [-1, 1]) {
