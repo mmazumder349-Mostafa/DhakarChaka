@@ -101,3 +101,53 @@ select option{background:#142831}
   .route-panel{padding:10px}
   .telemetry-line{padding-top:6px;margin-top:6px}
 }
+
+
+/* Real geographic map overlay */
+.real-map-overlay{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:#e9eee9;color:#10242b}
+.real-map-header{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:92px;padding:14px 22px;background:linear-gradient(105deg,#071b24,#123540);color:#f4fafb;box-shadow:0 8px 28px rgba(0,0,0,.2)}
+.real-map-kicker{font:800 9px 'Barlow Condensed',sans-serif;letter-spacing:2.1px;color:#78dce7}
+.real-map-heading h2{margin:4px 0 1px;font-size:22px;line-height:1.3}
+.real-map-heading h2 span{color:#78dce7}
+.real-map-heading p{margin:0;color:#b8cbd1;font-size:11px}
+.real-map-actions{display:flex;align-items:center;gap:8px}
+.real-map-actions button{border:1px solid rgba(210,239,243,.25);border-radius:8px;background:rgba(255,255,255,.07);color:#f4fafb;padding:10px 13px;font:800 10px 'Barlow Condensed';letter-spacing:1.2px}
+.real-map-actions button:hover{border-color:#78dce7;color:#78dce7}
+.real-map-actions .real-map-close{width:40px;height:40px;padding:0;font:400 25px sans-serif}
+.real-map-canvas{position:relative;flex:1;min-height:0;width:100%;background:#e4e9e4}
+.real-map-canvas .maplibregl-canvas{outline:none}
+.real-map-status,.real-map-error{position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);max-width:min(90vw,500px);padding:14px 18px;border:1px solid rgba(15,44,53,.15);border-radius:10px;background:rgba(7,24,32,.92);color:white;text-align:center;font:800 11px 'Barlow Condensed';letter-spacing:1.2px;box-shadow:0 14px 35px rgba(0,0,0,.2)}
+.real-map-error{line-height:1.8;color:#ffd2c8;letter-spacing:.4px}
+.real-map-info{position:absolute;z-index:4;left:15px;bottom:34px;display:flex;align-items:center;gap:13px;flex-wrap:wrap;max-width:calc(100% - 30px);padding:9px 12px;border:1px solid rgba(15,44,53,.12);border-radius:9px;background:rgba(255,255,255,.92);box-shadow:0 5px 18px rgba(0,0,0,.12);font:800 9px 'Barlow Condensed';letter-spacing:1px;color:#24414b;pointer-events:none}
+.real-map-info span{display:flex;align-items:center;gap:5px}
+.real-map-info small{font:500 10px 'Hind Siliguri',sans-serif;color:#60737a;letter-spacing:0}
+.dc-map-dot{display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.dc-map-dot-start{background:#14a77b}
+.dc-map-dot-end{background:#e15d43}
+.dc-map-marker{width:20px;height:20px;border:3px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.dc-map-marker-start{background:#0eaa7a}
+.dc-map-marker-end{background:#dc533e}
+.real-map-credit{position:absolute;z-index:4;left:16px;top:107px;padding:5px 8px;border-radius:5px;background:rgba(255,255,255,.84);font:600 9px 'Barlow Condensed';color:#445c62}
+.real-map-credit a{color:#254d5b;text-decoration:underline}
+.real-map-overlay .maplibregl-ctrl-group{border-radius:9px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.16)}
+.real-map-overlay .maplibregl-ctrl-attrib{font:10px sans-serif}
+@media(max-width:760px){
+  .real-map-header{min-height:82px;padding:10px 12px;align-items:flex-start}
+  .real-map-heading h2{font-size:17px}
+  .real-map-heading p{font-size:9px;max-width:48vw}
+  .real-map-kicker{font-size:8px}
+  .real-map-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}
+  .real-map-actions button{padding:8px 9px;font-size:8px}
+  .real-map-actions .real-map-close{width:34px;height:34px}
+  .real-map-info{left:8px;bottom:38px;gap:8px;padding:7px 8px}
+  .real-map-info small{width:100%}
+  .real-map-credit{top:90px;left:8px}
+}
+@media(max-width:420px){
+  .real-map-header{gap:7px}
+  .real-map-heading h2{font-size:14px}
+  .real-map-heading p{max-width:44vw}
+  .real-map-actions button{font-size:7px;padding:7px}
+  .real-map-actions .real-map-close{width:29px;height:29px;font-size:20px}
+  .real-map-info{font-size:8px;max-width:calc(100% - 16px)}
+}
