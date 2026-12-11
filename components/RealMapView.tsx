@@ -55,14 +55,13 @@ export default function RealMapView({ route, geography, onClose }: Props) {
           // Shortbread contains actual OSM building footprints, but not reliable
           // per-building height tags. Use a deliberately modest stylized height.
           if (map.getSource("versatiles-shortbread")) {
-            if (map.getLayer("building")) map.setLayoutProperty("building", "visibility", "none");
-            if (map.getLayer("building:outline")) map.setLayoutProperty("building:outline", "visibility", "none");
             map.addLayer({
               id: "dhakar-chaka-buildings-3d",
               type: "fill-extrusion",
               source: "versatiles-shortbread",
               "source-layer": "buildings",
               minzoom: 14,
+              layout: { visibility: show3d ? "visible" : "none" },
               paint: {
                 "fill-extrusion-color": [
                   "interpolate", ["linear"], ["zoom"],
@@ -74,7 +73,7 @@ export default function RealMapView({ route, geography, onClose }: Props) {
                 "fill-extrusion-opacity": 0.94,
                 "fill-extrusion-vertical-gradient": true
               }
-            }, "building:outline");
+            }, "building");
           }
 
           const startMarker = document.createElement("div");
@@ -140,7 +139,19 @@ export default function RealMapView({ route, geography, onClose }: Props) {
   const focus3d = () => {
     if (!mapRef.current || !geography) return;
     setShow3d(true);
+    if (mapRef.current.getLayer("dhakar-chaka-buildings-3d")) {
+      mapRef.current.setLayoutProperty("dhakar-chaka-buildings-3d", "visibility", "visible");
+    }
     mapRef.current.flyTo({ center: geography.start, zoom: 15.2, pitch: 62, bearing: 16, duration: 900 });
+  };
+
+  const toggle3d = () => {
+    const next = !show3d;
+    setShow3d(next);
+    if (mapRef.current?.getLayer("dhakar-chaka-buildings-3d")) {
+      mapRef.current.setLayoutProperty("dhakar-chaka-buildings-3d", "visibility", next ? "visible" : "none");
+    }
+    mapRef.current?.easeTo({ pitch: next ? 55 : 25, duration: 500 });
   };
 
   return (
@@ -154,6 +165,7 @@ export default function RealMapView({ route, geography, onClose }: Props) {
         <div className="real-map-actions">
           <button type="button" onClick={fitJourney}>FIT JOURNEY</button>
           <button type="button" onClick={focus3d}>3D CITY VIEW</button>
+          <button type="button" onClick={toggle3d}>{show3d ? "HIDE 3D" : "SHOW 3D"}</button>
           <button type="button" className="real-map-close" onClick={onClose} aria-label="Close real map">×</button>
         </div>
       </header>
