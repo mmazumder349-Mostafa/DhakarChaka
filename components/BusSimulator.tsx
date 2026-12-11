@@ -6,6 +6,7 @@ import { ROUTES } from "@/lib/routes";
 import { stepBusPhysics, type VehicleState } from "@/lib/vehicle-physics";
 import { updateTraffic, hasPlayerCollision, type TrafficVehicle } from "@/lib/traffic-ai";
 import { environmentPalette, type Weather, type TimeOfDay } from "@/lib/environment";
+import { GARAGE_BUSES, loadProgress, saveProgress, rewardForTrip, type DriverProgress } from "@/lib/progression";
 
 type Quality = "LOW" | "MEDIUM" | "HIGH" | "ULTRA";
 type Traffic = "LOW" | "MEDIUM" | "HIGH";
@@ -30,6 +31,9 @@ export default function BusSimulator() {
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [garageOpen, setGarageOpen] = useState(false);
+  const [progress, setProgress] = useState<DriverProgress>({ coins: 0, trips: 0, xp: 0, selectedBus: "classic", ownedBusIds: ["classic"] });
+  const [passengers, setPassengers] = useState(8);
   const [driverName, setDriverName] = useState("Guest Driver");
   const [bestScore, setBestScore] = useState(0);
   const [notice, setNotice] = useState("ENGINE READY · START YOUR JOURNEY");
@@ -387,7 +391,7 @@ export default function BusSimulator() {
     }
   }, [distance, bestScore]);
 
-  const setDriveKey = (key: string, pressed: boolean) => {
+  const finishTrip = () => {\n    const reward = rewardForTrip(selectedRoute.fare * passengers, Math.max(distance, 1));\n    const next = { ...progress, coins: progress.coins + reward.coins, xp: progress.xp + reward.xp, trips: progress.trips + 1 };\n    setProgress(next);\n    saveProgress(next);\n    setNotice(`TRIP COMPLETE · +${reward.coins} COINS · +${reward.xp} XP`);\n    setPassengers(0);\n    resetDrive();\n  };\n\n  const buyBus = (busId: string) => {\n    const bus = GARAGE_BUSES.find((item) => item.id === busId);\n    if (!bus) return;\n    if (progress.ownedBusIds.includes(busId)) {\n      const next = { ...progress, selectedBus: busId };\n      setProgress(next); saveProgress(next); setNotice(`${bus.name.toUpperCase()} SELECTED`); return;\n    }\n    if (progress.coins < bus.price) { setNotice("NOT ENOUGH COINS · COMPLETE MORE TRIPS"); return; }\n    const next = { ...progress, coins: progress.coins - bus.price, selectedBus: busId, ownedBusIds: [...progress.ownedBusIds, busId] };\n    setProgress(next); saveProgress(next); setNotice(`${bus.name.toUpperCase()} UNLOCKED`);\n  };\n\n  const setDriveKey = (key: string, pressed: boolean) => {
     keys.current[key] = pressed;
   };
 
@@ -431,7 +435,7 @@ export default function BusSimulator() {
         <a className="brand" href="#"><span className="brand-mark">DC</span><span>ঢাকার চাকা<small> BANGLADESH BUS SIMULATOR</small></span></a>
         <div className="top-actions">
           <button className="quiet-button" onClick={() => setProfileOpen(true)}>♙ {driverName}</button>
-          <button className="icon-button" aria-label="Settings" onClick={() => setSettingsOpen(true)}>⚙</button>
+          <button className="quiet-button" onClick={() => setGarageOpen(true)}>GARAGE · ৳{progress.coins}</button>\n          <button className="icon-button" aria-label="Settings" onClick={() => setSettingsOpen(true)}>⚙</button>
         </div>
       </header>
 
@@ -458,7 +462,7 @@ export default function BusSimulator() {
       <section className="bottom-hud">
         <div className="control-hint glass-panel"><b>KEYBOARD</b><span>W / ↑ ACCELERATE</span><span>S / ↓ BRAKE</span><span>A D / ← → STEER</span><span>SPACE PAUSE</span></div>
         <div className="drive-actions">
-          <button className="hud-button horn-button" onClick={honk}>♬ HORN</button>
+          <button className="hud-button horn-button" onClick={honk}>♬ HORN</button>\n          <button className="hud-button" onClick={() => { setPassengers((count) => Math.min(30, count + 5)); setNotice("PASSENGERS BOARDED · CHECK YOUR MIRRORS"); }}>＋ PASSENGERS</button>\n          <button className="hud-button" onClick={finishTrip}>FINISH TRIP</button>
           <button className="hud-button" onClick={() => { setCamera(camera === "CHASE" ? "COCKPIT" : "CHASE"); setNotice(camera === "CHASE" ? "COCKPIT CAMERA" : "CHASE CAMERA"); }}>◉ {camera === "CHASE" ? "CHASE CAM" : "COCKPIT"}</button>
           <button className="hud-button" onClick={() => setPaused((value) => !value)}>{paused ? "▶ RESUME" : "Ⅱ PAUSE"}</button>
           <button className="hud-button danger" onClick={resetDrive}>↻ RESET</button>
@@ -476,7 +480,7 @@ export default function BusSimulator() {
         <button className="primary-button" onClick={() => setSettingsOpen(false)}>SAVE SETTINGS</button>
       </section></div>}
 
-      {profileOpen && <div className="modal-backdrop" onClick={() => setProfileOpen(false)}><section className="settings-modal glass-panel" onClick={(event) => event.stopPropagation()}>
+      {garageOpen && <div className="modal-backdrop" onClick={() => setGarageOpen(false)}><section className="settings-modal glass-panel" onClick={(event) => event.stopPropagation()}>\n        <div className="modal-heading"><div><div className="eyebrow">FLEET MANAGEMENT</div><h2>Bus Garage</h2></div><button className="icon-button" onClick={() => setGarageOpen(false)}>×</button></div>\n        <p className="setting-help">Wallet: ৳{progress.coins} · Completed trips: {progress.trips} · Experience: {progress.xp} XP</p>\n        {GARAGE_BUSES.map((bus) => <div key={bus.id} style={{borderTop:"1px solid var(--line)",padding:"12px 0"}}><strong>{bus.name}</strong><p className="setting-help">{bus.description} · Top speed {bus.topSpeed} km/h · {bus.price === 0 ? "FREE" : `৳${bus.price}`}</p><button className="primary-button" style={{marginTop:0}} onClick={() => buyBus(bus.id)}>{progress.selectedBus === bus.id ? "SELECTED" : progress.ownedBusIds.includes(bus.id) ? "SELECT BUS" : "BUY BUS"}</button></div>)}\n        <button className="primary-button" onClick={() => setGarageOpen(false)}>BACK TO DRIVING</button>\n      </section></div>}\n\n      {profileOpen && <div className="modal-backdrop" onClick={() => setProfileOpen(false)}><section className="settings-modal glass-panel" onClick={(event) => event.stopPropagation()}>
         <div className="modal-heading"><div><div className="eyebrow">DRIVER PROFILE</div><h2>Welcome, driver</h2></div><button className="icon-button" onClick={() => setProfileOpen(false)}>×</button></div>
         <label>DRIVER NAME<input value={driverName} maxLength={22} onChange={(event) => setDriverName(event.target.value)} /></label>
         <p className="setting-help">This prototype saves your name and best score on this device only. Online accounts and a shared leaderboard need a database/backend.</p>
