@@ -12,7 +12,7 @@ const qualityScale: Record<Quality, number> = { LOW: 0.65, MEDIUM: 0.85, HIGH: 1
 
 export default function BusSimulator() {
   const hostRef = useRef<HTMLDivElement>(null);
-  const gameRef = useRef<{ speed: number; steer: number; distance: number; running: boolean; camera: CameraMode } | null>(null);
+  const gameRef = useRef<{ speed: number; steer: number; distance: number; running: boolean; camera: CameraMode; x: number } | null>(null);
   const [quality, setQuality] = useState<Quality>("MEDIUM");
   const [traffic, setTraffic] = useState<Traffic>("MEDIUM");
   const [camera, setCamera] = useState<CameraMode>("CHASE");
@@ -193,7 +193,7 @@ export default function BusSimulator() {
       }
       addBox(bus, 0.08, 0.18, 0.55, mat(0xffe6a2), side * 1.55, 1.55, 3.62);
     }
-    bus.position.set(0, 0, 5);
+    bus.position.set(gameRef.current?.x ?? 0, 0, 5);
     scene.add(bus);
 
     // Ambient traffic uses a small pool of reusable vehicles.
@@ -209,7 +209,15 @@ export default function BusSimulator() {
       trafficCars.push(car);
     }
 
-    const state = { speed: 0, steer: 0, distance: 0, running: true, camera };
+    const previous = gameRef.current;
+    const state = {
+      speed: previous?.speed ?? 0,
+      steer: previous?.steer ?? 0,
+      distance: previous?.distance ?? 0,
+      running: true,
+      camera,
+      x: previous?.x ?? 0
+    };
     gameRef.current = state;
     let last = performance.now();
     let frame = 0;
@@ -237,6 +245,7 @@ export default function BusSimulator() {
         const targetSteer = (left ? 1 : 0) - (right ? 1 : 0);
         state.steer += (targetSteer - state.steer) * Math.min(1, dt * 4.5);
         bus.position.x = THREE.MathUtils.clamp(bus.position.x + state.steer * dt * (1.4 + state.speed * 0.025), -5.2, 5.2);
+        state.x = bus.position.x;
         bus.rotation.z = -state.steer * 0.055;
         const travel = state.speed * dt * 0.19;
         state.distance += travel;
