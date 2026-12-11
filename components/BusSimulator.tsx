@@ -130,11 +130,14 @@ export default function BusSimulator() {
     camera3d.position.set(0, 5.2, 10);
 
     const renderer = new THREE.WebGLRenderer({ antialias: quality !== "LOW", powerPreference: "low-power" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * qualityScale[quality]);
+    const pixelRatioLimit = quality === "LOW" ? 0.8 : quality === "MEDIUM" ? 1 : quality === "HIGH" ? 1.35 : 1.6;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioLimit));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = quality === "HIGH" || quality === "ULTRA";
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = timeOfDay === "NIGHT" ? 1.12 : 1.08;
     host.appendChild(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0xd9efff, 0x65734e, palette.ambient));
@@ -145,11 +148,53 @@ export default function BusSimulator() {
     scene.add(sun);
 
     const mat = (color: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
-    const asphalt = new THREE.MeshStandardMaterial({ color: palette.road, roughness: palette.roadRoughness, metalness: palette.roadMetalness });
+    const makeSurfaceTexture = (baseColor: number, repeatX: number, repeatY: number, density: number) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      const context = canvas.getContext("2d");
+      if (context) {
+        context.fillStyle = new THREE.Color(baseColor).getStyle();
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < density; i++) {
+          context.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.075)" : "rgba(0,0,0,0.09)";
+          const size = 1 + Math.random() * 2;
+          context.fillRect(Math.random() * 256, Math.random() * 256, size, size);
+        }
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(repeatX, repeatY);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      return texture;
+    };
+    const roadTexture = makeSurfaceTexture(palette.road, 2, 28, 1900);
+    const groundTexture = makeSurfaceTexture(0x718b58, 12, 22, 1100);
+    const asphalt = new THREE.MeshStandardMaterial({ color: 0xffffff, map: roadTexture, roughness: palette.roadRoughness, metalness: palette.roadMetalness });
     const concrete = mat(0x969b96);
-    const grass = mat(0x718b58);
-    const white = mat(0xf2eee0);
-    const yellow = mat(0xf4c542);
+    const grass = new THREE.MeshStandardMaterial({ color: 0xffffff, map: groundTexture, roughness: 1 });
+    const white = mat(0xe9ece9, 0.82);
+    const yellow = mat(0xf4c542, 0.68);
+
+    const skyGeometry = new THREE.SphereGeometry(240, 24, 16);
+    const skyPositions = skyGeometry.attributes.position as THREE.BufferAttribute;
+    const skyColors: number[] = [];
+    const skyTop = new THREE.Color(timeOfDay === "NIGHT" ? 0x111d38 : timeOfDay === "SUNSET" ? 0x64516f : 0x347da5);
+    const skyHorizon = new THREE.Color(timeOfDay === "NIGHT" ? 0x78899a : timeOfDay === "SUNSET" ? 0xf0a070 : 0xd8e9ec);
+    for (let i = 0; i < skyPositions.count; i++) {
+      const blend = THREE.MathUtils.smoothstep(skyPositions.getY(i), -12, 145);
+      const color = skyHorizon.clone().lerp(skyTop, blend);
+      skyColors.push(color.r, color.g, color.b);
+    }
+    skyGeometry.setAttribute("color", new THREE.Float32BufferAttribute(skyColors, 3));
+    const skyDome = new THREE.Mesh(
+      skyGeometry,
+      new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false })
+    );
+    skyDome.frustumCulled = false;
+    scene.add(skyDome);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(18, 360), asphalt);
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0, -150);
@@ -183,7 +228,7 @@ export default function BusSimulator() {
     const roadDashes: THREE.Mesh[] = [];
     for (const x of [-3, 3]) {
       for (let z = 24; z > -330; z -= 13) {
-        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.035, 6), yellow);
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 6), white);
         dash.position.set(x, 0.035, z);
         scene.add(dash);
         roadDashes.push(dash);
@@ -201,13 +246,51 @@ export default function BusSimulator() {
       Khulna: [0xb5b9aa, 0x91a69d, 0xc6bda5, 0x81968a, 0xaab6ac]
     };
     const buildingColors = cityPalettes[selectedRoute.city] ?? [0xc6b9a1, 0x9aa9ad, 0xd0c6b2, 0x8f9c91, 0xb9a3a0];
+    const facadeCanvas = document.createElement("canvas");
+    facadeCanvas.width = 128;
+    facadeCanvas.height = 128;
+    const facadeContext = facadeCanvas.getContext("2d");
+    if (facadeContext) {
+      facadeContext.fillStyle = "#f5f4ed";
+      facadeContext.fillRect(0, 0, 128, 128);
+      for (let row = 0; row < 5; row++) {
+        for (let column = 0; column < 4; column++) {
+          const x = 9 + column * 30;
+          const y = 8 + row * 24;
+          facadeContext.fillStyle = row % 3 === 0 ? "#385b70" : "#29495f";
+          facadeContext.fillRect(x, y, 17, 14);
+          facadeContext.fillStyle = "rgba(190,226,237,0.42)";
+          facadeContext.fillRect(x + 2, y + 2, 13, 2);
+          facadeContext.fillStyle = "rgba(235,241,232,0.75)";
+          facadeContext.fillRect(x + 7, y, 2, 14);
+        }
+      }
+      facadeContext.fillStyle = "rgba(255,255,255,0.55)";
+      for (let y = 22; y < 128; y += 24) facadeContext.fillRect(0, y, 128, 2);
+    }
+    const facadeTexture = new THREE.CanvasTexture(facadeCanvas);
+    facadeTexture.colorSpace = THREE.SRGBColorSpace;
+    facadeTexture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     for (let i = 0; i < 42; i++) {
       const group = new THREE.Group();
       const z = 18 - i * 8.7;
       for (const side of [-1, 1]) {
         const height = 5 + ((i * 7 + (side === 1 ? 3 : 0)) % 11);
         const width = 4.2 + (i % 3) * 1.2;
-        const building = addBox(group, width, height, 5.5, mat(buildingColors[(i + (side === 1 ? 2 : 0)) % buildingColors.length]), side * (13.3 + (i % 2) * 2), height / 2, z + (side * (i % 4)));
+        const facadeMaterial = new THREE.MeshStandardMaterial({
+          color: buildingColors[(i + (side === 1 ? 2 : 0)) % buildingColors.length],
+          map: facadeTexture,
+          roughness: 0.86
+        });
+        const buildingRoofMaterial = mat(0xa9a59a, 0.95);
+        const building = new THREE.Mesh(
+          new THREE.BoxGeometry(width, height, 5.5),
+          [facadeMaterial, facadeMaterial, buildingRoofMaterial, buildingRoofMaterial, facadeMaterial, facadeMaterial]
+        );
+        building.position.set(side * (13.3 + (i % 2) * 2), height / 2, z + (side * (i % 4)));
+        building.castShadow = renderer.shadowMap.enabled;
+        building.receiveShadow = true;
+        group.add(building);
         if (quality === "HIGH" || quality === "ULTRA") {
           const windowMat = mat(0x526a78, 0.45);
           for (let floor = 1; floor < Math.floor(height / 2); floor++) {
@@ -420,7 +503,7 @@ export default function BusSimulator() {
         const left = keys.current.ArrowLeft || keys.current.a;
         const right = keys.current.ArrowRight || keys.current.d;
         const activeBus = GARAGE_BUSES.find((item) => item.id === progress.selectedBus) ?? GARAGE_BUSES[0];
-        const result = stepBusPhysics(physics, { throttle: !!forward, brake: !!backward, steer: (left ? 1 : 0) - (right ? 1 : 0), maxSpeed: activeBus.topSpeed }, dt);
+        const result = stepBusPhysics(physics, { throttle: !!forward, brake: !!backward, steer: (right ? 1 : 0) - (left ? 1 : 0), maxSpeed: activeBus.topSpeed }, dt);
         Object.assign(physics, result);
         state.speed = physics.speedKmh;
         state.steer = physics.steering;
@@ -517,13 +600,17 @@ export default function BusSimulator() {
       window.removeEventListener("resize", onResize);
       renderer.dispose();
       physicsRef.current = null;
+      const disposedTextures = new Set<THREE.Texture>();
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
           object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
           materials.forEach((material) => {
             material.dispose();
-            if (material instanceof THREE.MeshBasicMaterial && material.map) material.map.dispose();
+            if ((material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial) && material.map && !disposedTextures.has(material.map)) {
+              material.map.dispose();
+              disposedTextures.add(material.map);
+            }
           });
         }
       });
@@ -664,7 +751,7 @@ export default function BusSimulator() {
       <div className="drive-notice">{paused ? "Ⅱ  PAUSED" : notice}</div>
 
       <section className="bottom-hud">
-        <div className="control-hint glass-panel"><b>KEYBOARD</b><span>W / ↑ ACCELERATE</span><span>S / ↓ BRAKE</span><span>A D / ← → STEER</span><span>SPACE PAUSE</span></div>
+        <div className="control-hint glass-panel"><b>KEYBOARD</b><span>W / ↑ ACCELERATE</span><span>S / ↓ BRAKE</span><span>A / ← TURN LEFT</span><span>D / → TURN RIGHT</span><span>SPACE PAUSE</span></div>
         <div className="drive-actions">
           <button className="hud-button horn-button" onClick={honk}>♬ HORN</button>
           <button className="hud-button" onClick={() => { if (speed > 5) { setNotice("STOP THE BUS TO BOARD PASSENGERS"); return; } setPassengers((count) => Math.min(30, count + 5)); setNotice("5 PASSENGERS BOARDED · TICKETS READY"); }}>＋ BOARD</button>
