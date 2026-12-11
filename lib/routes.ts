@@ -32,6 +32,6 @@ export const ROUTES: BusRoute[] = [
   { id: "my-01", from: "Town Hall", to: "Maskanda", city: "Mymensingh", distance: 5, fare: 15, road: "Mymensingh Bypass" },
   { id: "my-02", from: "Ganginarpar", to: "Agriculture University", city: "Mymensingh", distance: 7, fare: 20, road: "BAU Road" },
   { id: "fn-01", from: "Feni Town", to: "Mohipal", city: "Feni", distance: 6, fare: 15, road: "Feni Bypass" },
-  { id: "fn-02", from: "Feni", to: "Chattogram", city: "Feni", distance: 30, fare: 75, road: "Dhaka-Chattogram Highway" },
+  { id: "fn-02", from: "Feni", to: "Chattogram", city: "Feni", distance: 90, fare: 75, road: "Dhaka-Chattogram Highway (N1)" },
   { id: "fn-03", from: "Feni", to: "Daganbhuiyan", city: "Feni", distance: 14, fare: 30, road: "Feni-Daganbhuiyan Road" },
 ];
