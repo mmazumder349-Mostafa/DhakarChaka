@@ -21,7 +21,9 @@ Open http://localhost:3000.
 
 ## Implemented game systems
 
-- Three.js 3D road, city blocks, roadside trees, street lamps and pooled traffic.
+- Three.js 3D coach scene with procedural road traffic, roadside scenery, street lamps and cockpit.
+- Real Map view using the OpenStreetMap Foundation Shortbread vector map: mapped street network, waterways, parks/land use, place labels and real building footprints; route start/end markers and optional low-poly 3D building extrusion.
+- Geographic start/end anchors for all 23 listed routes in `lib/route-geography.ts`.
 - Rebuilt low-poly coach with open cabin windows, visible passenger seats, route board, headlights, grille, wheel hubs and cockpit.
 - Chase and cockpit cameras.
 - Keyboard and touch steering, accelerator, brake, horn and pause.
@@ -36,6 +38,12 @@ Open http://localhost:3000.
 ## Online leaderboard backend
 
 The repository includes an API foundation for a Supabase leaderboard. It is optional and does not block Vercel deployment. To activate it, create a Supabase project, run `supabase/schema.sql`, and add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Vercel Environment Variables. Never expose the service role key with a `NEXT_PUBLIC_` prefix.
+
+## Geographic map data and accuracy
+
+The in-game **REAL MAP** panel uses MapLibre GL JS with the OpenStreetMap Foundation Shortbread vector tiles and a published Shortbread style. It displays mapped road lines, mapped buildings, water and named places for each route's researched geographic anchors. The map is a real map view, not a Google Maps screenshot or copied Google map data. The driving world is still a separate procedural Three.js road scene; the map view has not yet been converted into a fully drivable, geographically continuous 3D city world.
+
+OpenStreetMap coverage and building tags vary by neighbourhood. Shortbread provides building footprints but its building layer does not expose dependable per-building height attributes, so the optional 3D map extrusions use a modest illustrative height. See `OPEN_MAP_DATA.md` for attribution, caching and source notes.
 
 ## Current limitations
 
