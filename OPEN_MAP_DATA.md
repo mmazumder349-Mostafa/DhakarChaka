@@ -31,3 +31,9 @@ The separate playable Three.js driving scene remains procedural at this stage. T
 ## Use and caching
 
 Use the vector tiles only through interactive map display. Follow the current OSMF Vector Tile Usage Policy, keep attribution visible, allow standard browser caching according to the server's expiry headers (at least seven days as required by the policy), and do not scrape or bulk-download map tiles. Service availability is best-effort and is not guaranteed.
+
+## Road route tracing
+
+The **TRACE ROAD** button asks the public OSRM demo server for a route between the start and destination anchors. The returned road-following line and distance are cached in the current browser session so the same route is not requested repeatedly.
+
+The public demo server is intended for reasonable **non-commercial** use, limited to no more than one request per second, and has no service-level or uptime guarantee. It is a convenience for this prototype, not a production routing contract. A commercial or high-traffic release should use a self-hosted OSRM deployment or a routing provider whose plan and terms match the app's use.
