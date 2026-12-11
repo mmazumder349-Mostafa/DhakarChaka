@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { ROUTES } from "@/lib/routes";
+import { stepBusPhysics, type VehicleState } from "@/lib/vehicle-physics";
+import { updateTraffic, hasPlayerCollision, type TrafficVehicle } from "@/lib/traffic-ai";
 
 type Quality = "LOW" | "MEDIUM" | "HIGH" | "ULTRA";
 type Traffic = "LOW" | "MEDIUM" | "HIGH";
@@ -18,6 +20,9 @@ export default function BusSimulator() {
   const [camera, setCamera] = useState<CameraMode>("CHASE");
   const [routeId, setRouteId] = useState(ROUTES[0].id);
   const [speed, setSpeed] = useState(0);
+  const [rpm, setRpm] = useState(650);
+  const [gear, setGear] = useState(0);
+  const [damage, setDamage] = useState(0);
   const [distance, setDistance] = useState(0);
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -198,6 +203,7 @@ export default function BusSimulator() {
 
     // Ambient traffic uses a small pool of reusable vehicles.
     const trafficCars: THREE.Group[] = [];
+    const trafficBrains: TrafficVehicle[] = [];
     const trafficCount = traffic === "LOW" ? 3 : traffic === "MEDIUM" ? 7 : 12;
     for (let i = 0; i < trafficCount; i++) {
       const car = new THREE.Group();
@@ -207,6 +213,7 @@ export default function BusSimulator() {
       car.position.set(i % 2 === 0 ? -5.3 : 5.3, 0, -25 - i * 23);
       scene.add(car);
       trafficCars.push(car);
+      trafficBrains.push({ x: car.position.x, z: car.position.z, speed: 28 + (i % 4) * 5, lane: i % 2 === 0 ? -1 : 1, changing: 0 });
     }
 
     const previous = gameRef.current;
@@ -239,14 +246,13 @@ export default function BusSimulator() {
         const backward = keys.current.ArrowDown || keys.current.s;
         const left = keys.current.ArrowLeft || keys.current.a;
         const right = keys.current.ArrowRight || keys.current.d;
-        if (forward) state.speed = Math.min(95, state.speed + 34 * dt);
-        else state.speed = Math.max(0, state.speed - (backward ? 55 : 13) * dt);
-        if (backward) state.speed = Math.max(0, state.speed - 25 * dt);
-        const targetSteer = (left ? 1 : 0) - (right ? 1 : 0);
-        state.steer += (targetSteer - state.steer) * Math.min(1, dt * 4.5);
-        bus.position.x = THREE.MathUtils.clamp(bus.position.x + state.steer * dt * (1.4 + state.speed * 0.025), -5.2, 5.2);
-        state.x = bus.position.x;
-        bus.rotation.z = -state.steer * 0.055;
+        const result = stepBusPhysics(physics, { throttle: !!forward, brake: !!backward, steer: (left ? 1 : 0) - (right ? 1 : 0) }, dt);
+        Object.assign(physics, result);
+        state.speed = physics.speedKmh;
+        state.steer = physics.steering;
+        state.x = physics.lateralPosition;
+        bus.position.x = physics.lateralPosition;
+        bus.rotation.z = -physics.steering * 0.055;
         const travel = state.speed * dt * 0.19;
         state.distance += travel;
         buildings.forEach((group) => {
@@ -254,10 +260,21 @@ export default function BusSimulator() {
           if (group.position.z > 30) group.position.z -= 365;
         });
         trafficCars.forEach((car, i) => {
-          car.position.z += travel * (0.75 + (i % 3) * 0.18);
+          const brain = updateTraffic(trafficBrains[i], dt, state.speed);
+          Object.assign(trafficBrains[i], brain);
+          car.position.x = brain.x;
+          car.position.z = brain.z;
+          if (hasPlayerCollision(bus.position.x, brain)) {
+            physics.speedKmh *= 0.48;
+            physics.damage = Math.min(100, physics.damage + 8);
+            state.speed = physics.speedKmh;
+          }
           if (car.position.z > 18) {
             car.position.z = -220 - (i * 17);
             car.position.x = i % 2 === 0 ? -5.3 : 5.3;
+            trafficBrains[i].z = car.position.z;
+            trafficBrains[i].x = car.position.x;
+            trafficBrains[i].changing = 0;
           }
         });
       }
@@ -382,7 +399,7 @@ export default function BusSimulator() {
         <div className="speed-row"><strong>{speed}</strong><span>KM/H</span></div>
         <div className="telemetry-line"><span>TRIP DISTANCE</span><b>{distance.toFixed(1)} km</b></div>
         <div className="telemetry-line"><span>BEST SCORE</span><b>{bestScore.toLocaleString()}</b></div>
-        <div className="gear-row"><span className="gear-active">{speed > 0 ? "D" : "N"}</span><span>ABS</span><span>ENGINE ON</span></div>
+        <div className="gear-row"><span className="gear-active">{gear === 0 ? "N" : `D${gear}`}</span><span>{rpm} RPM</span><span>ENGINE ON</span></div>\n        <div className="telemetry-line"><span>BODY CONDITION</span><b>{Math.max(0, 100 - damage)}%</b></div>
       </section>
 
       <div className="drive-notice">{paused ? "Ⅱ  PAUSED" : notice}</div>
