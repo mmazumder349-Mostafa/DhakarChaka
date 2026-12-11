@@ -533,6 +533,8 @@ export default function BusSimulator() {
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable=\"true\"]")) return;
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       keys.current[key] = true;
