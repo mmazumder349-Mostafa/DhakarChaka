@@ -291,3 +291,13 @@ button{min-height:42px}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+
+@media(max-width:760px){
+  .top-actions>.quiet-button:first-child{display:none}
+  .real-map-header{background:linear-gradient(105deg,#071a3a,#173f70)}
+}
+.real-map-header{background:linear-gradient(105deg,#071a3a,#173f70)}
+.real-map-actions button{background:rgba(18,48,87,.82);border-color:rgba(190,224,255,.28)}
+.real-map-actions button:hover{border-color:#c5eaff;color:#d6f0ff}
+.real-map-info{border-color:rgba(124,166,211,.24);box-shadow:0 8px 25px rgba(7,25,53,.16)}
