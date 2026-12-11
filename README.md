@@ -19,8 +19,10 @@ Import this repository into Vercel. The framework preset is Next.js; use the def
 
 - Procedural 3D road, sidewalks, buildings, trees and traffic.
 - Low-poly player bus with chase and cockpit camera views.
-- Keyboard driving: W / Arrow Up to accelerate, S / Arrow Down to brake, A/D or arrow keys to steer, Space to pause.
-- Graphics quality and traffic density controls.
+- Keyboard driving: W / Arrow Up to accelerate, S / Arrow Down to brake, A/D or arrow keys to steer, Space to pause. Touch devices have on-screen steering and pedal controls.
+- Graphics quality and traffic density controls, saved on the current device.
+- Touchscreen steering, accelerator and brake controls, plus a simple horn tone.
+- Driver camera and settings persist in the current browser.
 - 20 Bangladesh city routes across Dhaka, Chattogram, Rajshahi, Rangpur, Khulna, Sylhet, Barishal, Cumilla and Mymensingh.
 - Local driver name and best-score storage in the current browser.
 
