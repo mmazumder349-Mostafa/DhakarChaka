@@ -175,7 +175,9 @@ export default function RealMapView({ route, geography, onClose }: Props) {
   const traceRoad = async () => {
     if (!geography || routing) return;
     const cacheKey = "dc-osrm-route-" + route.id;
-    const cached = sessionStorage.getItem(cacheKey);
+    const readSession = (key: string) => { try { return sessionStorage.getItem(key); } catch { return null; } };
+    const writeSession = (key: string, value: string) => { try { sessionStorage.setItem(key, value); } catch { /* caching is optional */ } };
+    const cached = readSession(cacheKey);
     if (cached) {
       try {
         const parsed = JSON.parse(cached) as { coordinates?: [number, number][]; distanceKm?: number };
@@ -184,10 +186,10 @@ export default function RealMapView({ route, geography, onClose }: Props) {
           return;
         }
       } catch {
-        sessionStorage.removeItem(cacheKey);
+        try { sessionStorage.removeItem(cacheKey); } catch { /* storage may be blocked */ }
       }
     }
-    const lastRequest = Number(sessionStorage.getItem("dc-osrm-last-request") || 0);
+    const lastRequest = Number(readSession("dc-osrm-last-request") || 0);
     if (Date.now() - lastRequest < 1100) {
       setRouteMessage("Please wait a moment before requesting another route.");
       return;
@@ -195,7 +197,7 @@ export default function RealMapView({ route, geography, onClose }: Props) {
 
     setRouting(true);
     setRouteMessage("Finding a drivable path along mapped roads…");
-    sessionStorage.setItem("dc-osrm-last-request", String(Date.now()));
+    writeSession("dc-osrm-last-request", String(Date.now()));
     try {
       const [startLng, startLat] = geography.start;
       const [endLng, endLat] = geography.end;
@@ -214,7 +216,7 @@ export default function RealMapView({ route, geography, onClose }: Props) {
       }
       const km = Math.round((first.distance / 1000) * 10) / 10;
       const coordinates = first.geometry.coordinates;
-      sessionStorage.setItem(cacheKey, JSON.stringify({ coordinates, distanceKm: km }));
+      writeSession(cacheKey, JSON.stringify({ coordinates, distanceKm: km }));
       drawRoadRoute(coordinates, km);
     } catch (cause) {
       setRouteMessage(cause instanceof Error ? cause.message : "Could not calculate the road route.");
