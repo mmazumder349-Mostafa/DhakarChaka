@@ -35,9 +35,9 @@ export const ROUTE_GEOGRAPHY: Record<string, RouteGeography> = {
   "cu-01": { start: [91.1809, 23.4607], end: [91.1320, 23.4322], source: "OSM-derived GeoLocale: Kandirpar and Kotbari/BARD", confidence: "high" },
   "my-01": { start: [90.39979, 24.76216], end: [90.4310, 24.7350], source: "OSM/Mapcarta: Town Hall and Maskanda", confidence: "high" },
   "my-02": { start: [90.4030, 24.7500], end: [90.43, 24.72], source: "OSM-derived GeoLocale: Ganginarpar; FAO GIS: Bangladesh Agricultural University", confidence: "high" },
-  "fn-01": { start: [91.4002, 23.01441], end: [91.3822216, 23.0083611], source: "OSM/Mapcarta: Feni town; Bangladesh RHD chainage for Feni City Bypass/Mohipal", confidence: "high" },
-  "fn-02": { start: [91.4002, 23.01441], end: [91.783, 22.356], source: "OSM/Mapcarta: Feni town; approximate Chattogram city-centre anchor", confidence: "medium" },
-  "fn-03": { start: [91.4002, 23.01441], end: [91.30357, 22.93656], source: "OSM/Mapcarta: Feni town and Daganbhuiyan", confidence: "high" }
+  "fn-01": { start: [91.39660, 23.01440], end: [91.3822216, 23.0083611], source: "OSM/Mapcarta: Feni town; Bangladesh RHD chainage for Feni City Bypass/Mohipal", confidence: "high" },
+  "fn-02": { start: [91.39660, 23.01440], end: [91.83556, 22.33778], source: "OSM/Mapcarta: Feni town to New Market, central Chattogram; route distance to be traced on N1", confidence: "medium" },
+  "fn-03": { start: [91.39660, 23.01440], end: [91.30357, 22.93656], source: "OSM/Mapcarta: Feni town and Daganbhuiyan", confidence: "high" }
 };
 
 export const CITY_FALLBACK_CENTRES: Record<string, GeoPoint> = {
