@@ -26,6 +26,10 @@ export default function BusSimulator() {
   const [bestScore, setBestScore] = useState(0);
   const [notice, setNotice] = useState("ENGINE READY · START YOUR JOURNEY");
   const keys = useRef<Record<string, boolean>>({});
+  const pausedRef = useRef(paused);
+  const cameraRef = useRef(camera);
+  pausedRef.current = paused;
+  cameraRef.current = camera;
   const selectedRoute = ROUTES.find((route) => route.id === routeId) ?? ROUTES[0];
 
   useEffect(() => {
@@ -210,7 +214,7 @@ export default function BusSimulator() {
       raf = requestAnimationFrame(animate);
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-      if (!paused && state.running) {
+      if (!pausedRef.current && state.running) {
         const forward = keys.current.ArrowUp || keys.current.w;
         const backward = keys.current.ArrowDown || keys.current.s;
         const left = keys.current.ArrowLeft || keys.current.a;
@@ -236,7 +240,7 @@ export default function BusSimulator() {
           }
         });
       }
-      if (camera === "CHASE") {
+      if (cameraRef.current === "CHASE") {
         const desired = new THREE.Vector3(bus.position.x * 0.55, 5.1, 13.8);
         camera3d.position.lerp(desired, 0.08);
         camera3d.lookAt(bus.position.x * 0.35, 1.7, -7);
@@ -266,7 +270,7 @@ export default function BusSimulator() {
       });
       if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement);
     };
-  }, [quality, traffic, camera, paused]);
+  }, [quality, traffic]);
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
@@ -294,6 +298,34 @@ export default function BusSimulator() {
       localStorage.setItem("dc-best", String(best));
     }
   }, [distance, bestScore]);
+
+  const setDriveKey = (key: string, pressed: boolean) => {
+    keys.current[key] = pressed;
+  };
+
+  const honk = () => {
+    try {
+      const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const context = new AudioContextClass();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.setValueAtTime(390, context.currentTime);
+      oscillator.frequency.setValueAtTime(330, context.currentTime + 0.22);
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.13, context.currentTime + 0.025);
+      gain.gain.setValueAtTime(0.13, context.currentTime + 0.38);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.48);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.5);
+      oscillator.onended = () => void context.close();
+    } catch {
+      setNotice("HORN AUDIO IS NOT AVAILABLE IN THIS BROWSER");
+    }
+  };
 
   const saveDriver = () => {
     const clean = driverName.trim().slice(0, 22) || "Guest Driver";
@@ -337,6 +369,7 @@ export default function BusSimulator() {
       <section className="bottom-hud">
         <div className="control-hint glass-panel"><b>KEYBOARD</b><span>W / ↑ ACCELERATE</span><span>S / ↓ BRAKE</span><span>A D / ← → STEER</span><span>SPACE PAUSE</span></div>
         <div className="drive-actions">
+          <button className="hud-button horn-button" onClick={honk}>♬ HORN</button>
           <button className="hud-button" onClick={() => { setCamera(camera === "CHASE" ? "COCKPIT" : "CHASE"); setNotice(camera === "CHASE" ? "COCKPIT CAMERA" : "CHASE CAMERA"); }}>◉ {camera === "CHASE" ? "CHASE CAM" : "COCKPIT"}</button>
           <button className="hud-button" onClick={() => setPaused((value) => !value)}>{paused ? "▶ RESUME" : "Ⅱ PAUSE"}</button>
           <button className="hud-button danger" onClick={resetDrive}>↻ RESET</button>
@@ -359,6 +392,16 @@ export default function BusSimulator() {
         <button className="primary-button" onClick={saveDriver}>SAVE PROFILE</button>
       </section></div>}
 
+      <div className="touch-controls" aria-label="Touch driving controls">
+        <div className="touch-steering">
+          <button aria-label="Steer left" onPointerDown={() => setDriveKey("a", true)} onPointerUp={() => setDriveKey("a", false)} onPointerLeave={() => setDriveKey("a", false)} onPointerCancel={() => setDriveKey("a", false)}>◀</button>
+          <button aria-label="Steer right" onPointerDown={() => setDriveKey("d", true)} onPointerUp={() => setDriveKey("d", false)} onPointerLeave={() => setDriveKey("d", false)} onPointerCancel={() => setDriveKey("d", false)}>▶</button>
+        </div>
+        <div className="touch-pedals">
+          <button className="touch-brake" onPointerDown={() => setDriveKey("s", true)} onPointerUp={() => setDriveKey("s", false)} onPointerLeave={() => setDriveKey("s", false)} onPointerCancel={() => setDriveKey("s", false)}>BRAKE</button>
+          <button className="touch-gas" onPointerDown={() => setDriveKey("w", true)} onPointerUp={() => setDriveKey("w", false)} onPointerLeave={() => setDriveKey("w", false)} onPointerCancel={() => setDriveKey("w", false)}>GAS</button>
+        </div>
+      </div>
       <div className="city-tag"><span className="live-dot" /> {selectedRoute.city.toUpperCase()} · {selectedRoute.road.toUpperCase()}</div>
       <div className="build-tag">EARLY ACCESS · 3D PROTOTYPE</div>
     </main>
