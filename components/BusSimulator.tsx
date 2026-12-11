@@ -309,6 +309,7 @@ export default function BusSimulator() {
       }
     }
     bus.position.set(gameRef.current?.x ?? 0, 0, 5);
+    bus.rotation.y = Math.PI;
     scene.add(bus);
     if (timeOfDay === "NIGHT") {
       for (const x of [-0.88, 0.88]) {
@@ -406,6 +407,7 @@ export default function BusSimulator() {
         state.x = physics.lateralPosition;
         bus.position.x = physics.lateralPosition;
         bus.rotation.z = -physics.steering * 0.055;
+        steering.rotation.z = -physics.steering * 0.58;
         const travel = state.speed * dt * 0.19;
         state.distance += state.speed * dt / 600;
         collisionCooldown = Math.max(0, collisionCooldown - dt);
@@ -474,8 +476,8 @@ export default function BusSimulator() {
         camera3d.position.lerp(desired, 0.08);
         camera3d.lookAt(bus.position.x * 0.35, 1.7, -7);
       } else {
-        camera3d.position.set(bus.position.x - 0.45, 2.72, 2.75);
-        camera3d.lookAt(bus.position.x - 0.45, 2.34, -24);
+        camera3d.position.set(bus.position.x - 0.45, 2.68, bus.position.z + 0.2);
+        camera3d.lookAt(bus.position.x - 0.45, 2.4, bus.position.z - 24);
       }
       if (frame++ % 8 === 0) {
         setSpeed(Math.round(state.speed));
