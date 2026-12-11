@@ -29,7 +29,7 @@ function writeBrowserSetting(key: string, value: string) {
 export default function BusSimulator() {
   const hostRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<{ speed: number; steer: number; distance: number; running: boolean; camera: CameraMode; x: number } | null>(null);
-  const [quality, setQuality] = useState<Quality>("MEDIUM");
+  const [quality, setQuality] = useState<Quality>("ULTRA");
   const [traffic, setTraffic] = useState<Traffic>("MEDIUM");
   const [camera, setCamera] = useState<CameraMode>("CHASE");
   const [routeId, setRouteId] = useState(ROUTES[0].id);
@@ -127,12 +127,13 @@ export default function BusSimulator() {
     const camera3d = new THREE.PerspectiveCamera(62, host.clientWidth / host.clientHeight, 0.1, 500);
     camera3d.position.set(0, 5.2, 10);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: quality !== "LOW", powerPreference: "low-power" });
-    const pixelRatioLimit = quality === "LOW" ? 0.8 : quality === "MEDIUM" ? 1 : quality === "HIGH" ? 1.35 : 1.6;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance", stencil: false });
+    const pixelRatioLimit = quality === "LOW" ? 1 : quality === "MEDIUM" ? 1.25 : quality === "HIGH" ? 1.75 : 2;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioLimit));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = quality === "HIGH" || quality === "ULTRA";
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.info.autoReset = true;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = timeOfDay === "NIGHT" ? 1.12 : 1.08;
@@ -142,7 +143,15 @@ export default function BusSimulator() {
     const sun = new THREE.DirectionalLight(timeOfDay === "NIGHT" ? 0x91aee8 : 0xfff0d6, palette.sun);
     sun.position.set(-35, 55, 25);
     sun.castShadow = renderer.shadowMap.enabled;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(quality === "ULTRA" ? 4096 : quality === "HIGH" ? 2048 : 1024, quality === "ULTRA" ? 4096 : quality === "HIGH" ? 2048 : 1024);
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 180;
+    sun.shadow.camera.left = -70;
+    sun.shadow.camera.right = 70;
+    sun.shadow.camera.top = 70;
+    sun.shadow.camera.bottom = -70;
+    sun.shadow.bias = -0.00018;
+    sun.shadow.normalBias = 0.025;
     scene.add(sun);
 
     const mat = (color: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
