@@ -17,7 +17,7 @@ export default function PWAInstallControl() {
   useEffect(() => {
     setOnline(navigator.onLine);
     setInstalled(
-      window.matchMedia("(display-mode: standalone)").matches ||
+      (typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches) ||
       Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
     );
 
