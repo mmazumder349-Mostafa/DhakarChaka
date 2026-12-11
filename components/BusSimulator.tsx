@@ -8,6 +8,8 @@ import { updateTraffic, hasPlayerCollision, type TrafficVehicle } from "@/lib/tr
 import { environmentPalette, type Weather, type TimeOfDay } from "@/lib/environment";
 import { GARAGE_BUSES, loadProgress, saveProgress, rewardForTrip, type DriverProgress } from "@/lib/progression";
 import { BusAudio } from "@/lib/audio";
+import { ROUTE_GEOGRAPHY } from "@/lib/route-geography";
+import RealMapView from "@/components/RealMapView";
 
 type Quality = "LOW" | "MEDIUM" | "HIGH" | "ULTRA";
 type Traffic = "LOW" | "MEDIUM" | "HIGH";
@@ -33,6 +35,7 @@ export default function BusSimulator() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [garageOpen, setGarageOpen] = useState(false);
+  const [realMapOpen, setRealMapOpen] = useState(false);
   const [progress, setProgress] = useState<DriverProgress>({ coins: 0, trips: 0, xp: 0, selectedBus: "classic", ownedBusIds: ["classic"] });
   const [passengers, setPassengers] = useState(8);
   const [routeReached, setRouteReached] = useState(false);
@@ -595,6 +598,7 @@ export default function BusSimulator() {
         <div className="top-actions">
           <button className="quiet-button" onClick={() => setProfileOpen(true)}>♙ {driverName}</button>
           <button className="quiet-button" onClick={() => setGarageOpen(true)}>GARAGE · ৳{progress.coins}</button>
+          <button className="quiet-button real-map-button" onClick={() => { setPaused(true); setRealMapOpen(true); setNotice("REAL MAP VIEW · GAME PAUSED"); }}>▦ REAL MAP</button>
           <button className="icon-button" aria-label="Settings" onClick={() => setSettingsOpen(true)}>⚙</button>
         </div>
       </header>
@@ -672,6 +676,7 @@ export default function BusSimulator() {
       </div>
       <div className="city-tag"><span className="live-dot" /> {selectedRoute.city.toUpperCase()} · {selectedRoute.road.toUpperCase()} · {weather} · {timeOfDay} · {selectedBus.name.toUpperCase()}</div>
       <div className="build-tag">EARLY ACCESS · 3D PROTOTYPE</div>
+      {realMapOpen && <RealMapView key={selectedRoute.id} route={selectedRoute} geography={ROUTE_GEOGRAPHY[selectedRoute.id]} onClose={() => { setRealMapOpen(false); setPaused(false); setNotice("MAP CLOSED · CONTINUE YOUR JOURNEY"); }} />}
     </main>
   );
 }
