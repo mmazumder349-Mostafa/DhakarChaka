@@ -45,7 +45,12 @@ export function loadProgress(): DriverProgress {
 }
 
 export function saveProgress(value: DriverProgress) {
-  if (typeof localStorage !== "undefined") localStorage.setItem("dc-progress", JSON.stringify(value));
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem("dc-progress", JSON.stringify(value));
+  } catch {
+    // Progress remains in memory when browser storage is disabled or full.
+  }
 }
 
 export function rewardForTrip(fare: number, distanceKm: number) {
