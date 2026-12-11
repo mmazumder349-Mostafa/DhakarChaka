@@ -1,0 +1,366 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { ROUTES } from "@/lib/routes";
+
+type Quality = "LOW" | "MEDIUM" | "HIGH" | "ULTRA";
+type Traffic = "LOW" | "MEDIUM" | "HIGH";
+type CameraMode = "CHASE" | "COCKPIT";
+
+const qualityScale: Record<Quality, number> = { LOW: 0.65, MEDIUM: 0.85, HIGH: 1, ULTRA: 1.35 };
+
+export default function BusSimulator() {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef<{ speed: number; steer: number; distance: number; running: boolean; camera: CameraMode } | null>(null);
+  const [quality, setQuality] = useState<Quality>("MEDIUM");
+  const [traffic, setTraffic] = useState<Traffic>("MEDIUM");
+  const [camera, setCamera] = useState<CameraMode>("CHASE");
+  const [routeId, setRouteId] = useState(ROUTES[0].id);
+  const [speed, setSpeed] = useState(0);
+  const [distance, setDistance] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [driverName, setDriverName] = useState("Guest Driver");
+  const [bestScore, setBestScore] = useState(0);
+  const [notice, setNotice] = useState("ENGINE READY · START YOUR JOURNEY");
+  const keys = useRef<Record<string, boolean>>({});
+  const selectedRoute = ROUTES.find((route) => route.id === routeId) ?? ROUTES[0];
+
+  useEffect(() => {
+    const savedName = localStorage.getItem("dc-driver");
+    const savedBest = Number(localStorage.getItem("dc-best") || 0);
+    if (savedName) setDriverName(savedName);
+    setBestScore(savedBest);
+  }, []);
+
+  const resetDrive = useCallback(() => {
+    if (gameRef.current) {
+      gameRef.current.speed = 0;
+      gameRef.current.distance = 0;
+      gameRef.current.steer = 0;
+    }
+    setSpeed(0);
+    setDistance(0);
+    setPaused(false);
+    setNotice("TRIP RESET · DRIVE SAFE");
+  }, []);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9ac8df);
+    scene.fog = new THREE.Fog(0x9ac8df, 75, 260);
+
+    const camera3d = new THREE.PerspectiveCamera(62, host.clientWidth / host.clientHeight, 0.1, 500);
+    camera3d.position.set(0, 5.2, 10);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: quality !== "LOW", powerPreference: "low-power" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * qualityScale[quality]);
+    renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.shadowMap.enabled = quality === "HIGH" || quality === "ULTRA";
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    host.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xd9efff, 0x65734e, 2.1));
+    const sun = new THREE.DirectionalLight(0xfff0d6, 2.3);
+    sun.position.set(-35, 55, 25);
+    sun.castShadow = renderer.shadowMap.enabled;
+    sun.shadow.mapSize.set(1024, 1024);
+    scene.add(sun);
+
+    const mat = (color: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
+    const asphalt = mat(0x343b40);
+    const concrete = mat(0x969b96);
+    const grass = mat(0x718b58);
+    const white = mat(0xf2eee0);
+    const yellow = mat(0xf4c542);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(18, 360), asphalt);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0, -150);
+    road.receiveShadow = true;
+    scene.add(road);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 420), grass);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(0, -0.13, -150);
+    scene.add(ground);
+
+    const addBox = (parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = renderer.shadowMap.enabled;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    };
+
+    // Road shoulders, sidewalks and lane markings.
+    addBox(scene, 1.4, 0.22, 360, concrete, -9.7, 0.05, -150);
+    addBox(scene, 1.4, 0.22, 360, concrete, 9.7, 0.05, -150);
+    for (const x of [-8.9, 8.9]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 360), white);
+      edge.position.set(x, 0.025, -150);
+      scene.add(edge);
+    }
+    for (const x of [-3, 3]) {
+      for (let z = 24; z > -330; z -= 13) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.035, 6), yellow);
+        dash.position.set(x, 0.035, z);
+        scene.add(dash);
+      }
+    }
+
+    // Repeating city blocks create depth without expensive imported assets.
+    const buildings: THREE.Group[] = [];
+    const buildingColors = [0xc6b9a1, 0x9aa9ad, 0xd0c6b2, 0x8f9c91, 0xb9a3a0, 0xd2d0c4];
+    for (let i = 0; i < 42; i++) {
+      const group = new THREE.Group();
+      const z = 18 - i * 8.7;
+      for (const side of [-1, 1]) {
+        const height = 5 + ((i * 7 + (side === 1 ? 3 : 0)) % 11);
+        const width = 4.2 + (i % 3) * 1.2;
+        const building = addBox(group, width, height, 5.5, mat(buildingColors[(i + (side === 1 ? 2 : 0)) % buildingColors.length]), side * (13.3 + (i % 2) * 2), height / 2, z + (side * (i % 4)));
+        if (quality === "HIGH" || quality === "ULTRA") {
+          const windowMat = mat(0x526a78, 0.45);
+          for (let floor = 1; floor < Math.floor(height / 2); floor++) {
+            for (let col = -1; col <= 1; col++) {
+              const win = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 0.06), windowMat);
+              win.position.set(col * 1.1, floor * 1.55, side * 2.78);
+              building.add(win);
+            }
+          }
+        }
+      }
+      buildings.push(group);
+      scene.add(group);
+    }
+
+    // Roadside trees.
+    const trunkMat = mat(0x70543b);
+    const leafMat = mat(0x3f7048);
+    for (let i = 0; i < 34; i++) {
+      for (const side of [-1, 1]) {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 1.8, 6), trunkMat);
+        trunk.position.y = 0.9;
+        tree.add(trunk);
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.05, 7, 6), leafMat);
+        crown.position.y = 2.25;
+        tree.add(crown);
+        tree.position.set(side * (11.3 + (i % 3)), 0, 16 - i * 11);
+        scene.add(tree);
+      }
+    }
+
+    // Player bus: detailed low-poly body, windows, lights and wheels.
+    const bus = new THREE.Group();
+    const bodyMat = mat(0x0b6790, 0.55);
+    const roofMat = mat(0xe7e8e5, 0.55);
+    addBox(bus, 3.05, 1.55, 7.2, bodyMat, 0, 1.65, 0);
+    addBox(bus, 2.88, 1.25, 4.7, roofMat, 0, 3.02, -0.15);
+    addBox(bus, 2.9, 0.18, 7.1, mat(0xf0c43d), 0, 2.45, 0);
+    const glass = mat(0x183b4c, 0.25);
+    addBox(bus, 2.68, 0.92, 0.08, glass, 0, 3.05, 2.25);
+    addBox(bus, 2.68, 0.82, 0.08, glass, 0, 3.02, -2.45);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 5; i++) addBox(bus, 0.06, 0.76, 0.82, glass, side * 1.54, 3.02, -1.65 + i * 0.92);
+      for (const z of [-2.2, 2.2]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.34, 12), mat(0x171a1c));
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(side * 1.58, 0.62, z);
+        bus.add(wheel);
+      }
+      addBox(bus, 0.08, 0.18, 0.55, mat(0xffe6a2), side * 1.55, 1.55, 3.62);
+    }
+    bus.position.set(0, 0, 5);
+    scene.add(bus);
+
+    // Ambient traffic uses a small pool of reusable vehicles.
+    const trafficCars: THREE.Group[] = [];
+    const trafficCount = traffic === "LOW" ? 3 : traffic === "MEDIUM" ? 7 : 12;
+    for (let i = 0; i < trafficCount; i++) {
+      const car = new THREE.Group();
+      const color = [0xb74335, 0xd7d5cc, 0x315c91, 0xdaa83f][i % 4];
+      addBox(car, 1.8, 0.85, 3.5, mat(color, 0.55), 0, 0.75, 0);
+      addBox(car, 1.48, 0.65, 1.55, glass, 0, 1.42, -0.1);
+      car.position.set(i % 2 === 0 ? -5.3 : 5.3, 0, -25 - i * 23);
+      scene.add(car);
+      trafficCars.push(car);
+    }
+
+    const state = { speed: 0, steer: 0, distance: 0, running: true, camera };
+    gameRef.current = state;
+    let last = performance.now();
+    let frame = 0;
+    let raf = 0;
+
+    const onResize = () => {
+      if (!host) return;
+      camera3d.aspect = host.clientWidth / host.clientHeight;
+      camera3d.updateProjectionMatrix();
+      renderer.setSize(host.clientWidth, host.clientHeight);
+    };
+
+    const animate = (now: number) => {
+      raf = requestAnimationFrame(animate);
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      if (!paused && state.running) {
+        const forward = keys.current.ArrowUp || keys.current.w;
+        const backward = keys.current.ArrowDown || keys.current.s;
+        const left = keys.current.ArrowLeft || keys.current.a;
+        const right = keys.current.ArrowRight || keys.current.d;
+        if (forward) state.speed = Math.min(95, state.speed + 34 * dt);
+        else state.speed = Math.max(0, state.speed - (backward ? 55 : 13) * dt);
+        if (backward) state.speed = Math.max(0, state.speed - 25 * dt);
+        const targetSteer = (left ? 1 : 0) - (right ? 1 : 0);
+        state.steer += (targetSteer - state.steer) * Math.min(1, dt * 4.5);
+        bus.position.x = THREE.MathUtils.clamp(bus.position.x + state.steer * dt * (1.4 + state.speed * 0.025), -5.2, 5.2);
+        bus.rotation.z = -state.steer * 0.055;
+        const travel = state.speed * dt * 0.19;
+        state.distance += travel;
+        buildings.forEach((group) => {
+          group.position.z += travel;
+          if (group.position.z > 30) group.position.z -= 365;
+        });
+        trafficCars.forEach((car, i) => {
+          car.position.z += travel * (0.75 + (i % 3) * 0.18);
+          if (car.position.z > 18) {
+            car.position.z = -220 - (i * 17);
+            car.position.x = i % 2 === 0 ? -5.3 : 5.3;
+          }
+        });
+      }
+      if (camera === "CHASE") {
+        const desired = new THREE.Vector3(bus.position.x * 0.55, 5.1, 13.8);
+        camera3d.position.lerp(desired, 0.08);
+        camera3d.lookAt(bus.position.x * 0.35, 1.7, -7);
+      } else {
+        camera3d.position.set(bus.position.x, 3.75, 6.65);
+        camera3d.lookAt(bus.position.x, 3.1, -16);
+      }
+      if (frame++ % 8 === 0) {
+        setSpeed(Math.round(state.speed));
+        setDistance(Number(state.distance.toFixed(2)));
+      }
+      renderer.render(scene, camera3d);
+    };
+
+    window.addEventListener("resize", onResize);
+    raf = requestAnimationFrame(animate);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+      renderer.dispose();
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => material.dispose());
+        }
+      });
+      if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement);
+    };
+  }, [quality, traffic, camera, paused]);
+
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+      keys.current[key] = true;
+      if (event.key === " ") setPaused((value) => !value);
+    };
+    const up = (event: KeyboardEvent) => {
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      keys.current[key] = false;
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+
+  useEffect(() => {
+    const best = Math.max(bestScore, Math.floor(distance * 10));
+    if (best > bestScore) {
+      setBestScore(best);
+      localStorage.setItem("dc-best", String(best));
+    }
+  }, [distance, bestScore]);
+
+  const saveDriver = () => {
+    const clean = driverName.trim().slice(0, 22) || "Guest Driver";
+    setDriverName(clean);
+    localStorage.setItem("dc-driver", clean);
+    setProfileOpen(false);
+    setNotice(`WELCOME BACK, ${clean.toUpperCase()}`);
+  };
+
+  return (
+    <main className="game-shell">
+      <div className="game-world" ref={hostRef} />
+      <div className="world-vignette" />
+      <header className="topbar">
+        <a className="brand" href="#"><span className="brand-mark">DC</span><span>ঢাকার চাকা<small> BANGLADESH BUS SIMULATOR</small></span></a>
+        <div className="top-actions">
+          <button className="quiet-button" onClick={() => setProfileOpen(true)}>♙ {driverName}</button>
+          <button className="icon-button" aria-label="Settings" onClick={() => setSettingsOpen(true)}>⚙</button>
+        </div>
+      </header>
+
+      <section className="route-panel glass-panel">
+        <div className="eyebrow">YOUR NEXT JOURNEY</div>
+        <div className="route-title">{selectedRoute.from}<span> → </span>{selectedRoute.to}</div>
+        <div className="route-meta"><span>📍 {selectedRoute.city}</span><span>◷ {selectedRoute.distance} KM</span><span>৳ {selectedRoute.fare}</span></div>
+        <select value={routeId} onChange={(event) => { setRouteId(event.target.value); setNotice("ROUTE UPDATED · READY TO DRIVE"); }}>
+          {ROUTES.map((route) => <option key={route.id} value={route.id}>{route.city} · {route.from} → {route.to}</option>)}
+        </select>
+      </section>
+
+      <section className="status-panel glass-panel">
+        <div className="status-label">LIVE TELEMETRY <span className="live-dot" /></div>
+        <div className="speed-row"><strong>{speed}</strong><span>KM/H</span></div>
+        <div className="telemetry-line"><span>TRIP DISTANCE</span><b>{distance.toFixed(1)} km</b></div>
+        <div className="telemetry-line"><span>BEST SCORE</span><b>{bestScore.toLocaleString()}</b></div>
+        <div className="gear-row"><span className="gear-active">{speed > 0 ? "D" : "N"}</span><span>ABS</span><span>ENGINE ON</span></div>
+      </section>
+
+      <div className="drive-notice">{paused ? "Ⅱ  PAUSED" : notice}</div>
+
+      <section className="bottom-hud">
+        <div className="control-hint glass-panel"><b>KEYBOARD</b><span>W / ↑ ACCELERATE</span><span>S / ↓ BRAKE</span><span>A D / ← → STEER</span><span>SPACE PAUSE</span></div>
+        <div className="drive-actions">
+          <button className="hud-button" onClick={() => { setCamera(camera === "CHASE" ? "COCKPIT" : "CHASE"); setNotice(camera === "CHASE" ? "COCKPIT CAMERA" : "CHASE CAMERA"); }}>◉ {camera === "CHASE" ? "CHASE CAM" : "COCKPIT"}</button>
+          <button className="hud-button" onClick={() => setPaused((value) => !value)}>{paused ? "▶ RESUME" : "Ⅱ PAUSE"}</button>
+          <button className="hud-button danger" onClick={resetDrive}>↻ RESET</button>
+        </div>
+      </section>
+
+      {settingsOpen && <div className="modal-backdrop" onClick={() => setSettingsOpen(false)}><section className="settings-modal glass-panel" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-heading"><div><div className="eyebrow">GAME CONFIGURATION</div><h2>Settings</h2></div><button className="icon-button" onClick={() => setSettingsOpen(false)}>×</button></div>
+        <label>GRAPHICS QUALITY<select value={quality} onChange={(event) => setQuality(event.target.value as Quality)}>{(["LOW", "MEDIUM", "HIGH", "ULTRA"] as Quality[]).map((item) => <option key={item}>{item}</option>)}</select></label>
+        <p className="setting-help">LOW is recommended for older laptops and integrated graphics.</p>
+        <label>TRAFFIC DENSITY<select value={traffic} onChange={(event) => setTraffic(event.target.value as Traffic)}>{(["LOW", "MEDIUM", "HIGH"] as Traffic[]).map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label>CAMERA VIEW<select value={camera} onChange={(event) => setCamera(event.target.value as CameraMode)}><option value="CHASE">CHASE CAMERA</option><option value="COCKPIT">COCKPIT CAMERA</option></select></label>
+        <button className="primary-button" onClick={() => setSettingsOpen(false)}>SAVE SETTINGS</button>
+      </section></div>}
+
+      {profileOpen && <div className="modal-backdrop" onClick={() => setProfileOpen(false)}><section className="settings-modal glass-panel" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-heading"><div><div className="eyebrow">DRIVER PROFILE</div><h2>Welcome, driver</h2></div><button className="icon-button" onClick={() => setProfileOpen(false)}>×</button></div>
+        <label>DRIVER NAME<input value={driverName} maxLength={22} onChange={(event) => setDriverName(event.target.value)} /></label>
+        <p className="setting-help">This prototype saves your name and best score on this device only. Online accounts and a shared leaderboard need a database/backend.</p>
+        <button className="primary-button" onClick={saveDriver}>SAVE PROFILE</button>
+      </section></div>}
+
+      <div className="city-tag"><span className="live-dot" /> {selectedRoute.city.toUpperCase()} · {selectedRoute.road.toUpperCase()}</div>
+      <div className="build-tag">EARLY ACCESS · 3D PROTOTYPE</div>
+    </main>
+  );
+}
