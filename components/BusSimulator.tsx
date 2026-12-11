@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { ROUTES } from "@/lib/routes";
 import { stepBusPhysics, type VehicleState } from "@/lib/vehicle-physics";
 import { updateTraffic, hasPlayerCollision, type TrafficVehicle } from "@/lib/traffic-ai";
+import { environmentPalette, type Weather, type TimeOfDay } from "@/lib/environment";
 
 type Quality = "LOW" | "MEDIUM" | "HIGH" | "ULTRA";
 type Traffic = "LOW" | "MEDIUM" | "HIGH";
@@ -23,6 +24,8 @@ export default function BusSimulator() {
   const [rpm, setRpm] = useState(650);
   const [gear, setGear] = useState(0);
   const [damage, setDamage] = useState(0);
+  const [weather, setWeather] = useState<Weather>("CLEAR");
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("DAY");
   const [distance, setDistance] = useState(0);
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -73,8 +76,9 @@ export default function BusSimulator() {
     if (!host) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9ac8df);
-    scene.fog = new THREE.Fog(0x9ac8df, 75, 260);
+    const palette = environmentPalette(timeOfDay, weather);
+    scene.background = new THREE.Color(palette.sky);
+    scene.fog = new THREE.Fog(palette.fog, palette.fogNear, palette.fogFar);
 
     const camera3d = new THREE.PerspectiveCamera(62, host.clientWidth / host.clientHeight, 0.1, 500);
     camera3d.position.set(0, 5.2, 10);
@@ -87,8 +91,8 @@ export default function BusSimulator() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xd9efff, 0x65734e, 2.1));
-    const sun = new THREE.DirectionalLight(0xfff0d6, 2.3);
+    scene.add(new THREE.HemisphereLight(0xd9efff, 0x65734e, palette.ambient));
+    const sun = new THREE.DirectionalLight(timeOfDay === "NIGHT" ? 0x91aee8 : 0xfff0d6, palette.sun);
     sun.position.set(-35, 55, 25);
     sun.castShadow = renderer.shadowMap.enabled;
     sun.shadow.mapSize.set(1024, 1024);
@@ -312,7 +316,7 @@ export default function BusSimulator() {
       });
       if (host.contains(renderer.domElement)) host.removeChild(renderer.domElement);
     };
-  }, [quality, traffic]);
+  }, [quality, traffic, weather, timeOfDay]);
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
@@ -403,7 +407,8 @@ export default function BusSimulator() {
         <div className="speed-row"><strong>{speed}</strong><span>KM/H</span></div>
         <div className="telemetry-line"><span>TRIP DISTANCE</span><b>{distance.toFixed(1)} km</b></div>
         <div className="telemetry-line"><span>BEST SCORE</span><b>{bestScore.toLocaleString()}</b></div>
-        <div className="gear-row"><span className="gear-active">{gear === 0 ? "N" : `D${gear}`}</span><span>{rpm} RPM</span><span>ENGINE ON</span></div>\n        <div className="telemetry-line"><span>BODY CONDITION</span><b>{Math.max(0, 100 - damage)}%</b></div>
+        <div className="gear-row"><span className="gear-active">{gear === 0 ? "N" : `D${gear}`}</span><span>{rpm} RPM</span><span>ENGINE ON</span></div>
+        <div className="telemetry-line"><span>BODY CONDITION</span><b>{Math.max(0, 100 - damage)}%</b></div>\n        <div className="telemetry-line"><span>BODY CONDITION</span><b>{Math.max(0, 100 - damage)}%</b></div>
       </section>
 
       <div className="drive-notice">{paused ? "Ⅱ  PAUSED" : notice}</div>
@@ -423,6 +428,8 @@ export default function BusSimulator() {
         <label>GRAPHICS QUALITY<select value={quality} onChange={(event) => setQuality(event.target.value as Quality)}>{(["LOW", "MEDIUM", "HIGH", "ULTRA"] as Quality[]).map((item) => <option key={item}>{item}</option>)}</select></label>
         <p className="setting-help">LOW is recommended for older laptops and integrated graphics.</p>
         <label>TRAFFIC DENSITY<select value={traffic} onChange={(event) => setTraffic(event.target.value as Traffic)}>{(["LOW", "MEDIUM", "HIGH"] as Traffic[]).map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label>WEATHER<select value={weather} onChange={(event) => setWeather(event.target.value as Weather)}><option value="CLEAR">CLEAR</option><option value="RAIN">RAIN</option><option value="FOG">FOG</option></select></label>
+        <label>TIME OF DAY<select value={timeOfDay} onChange={(event) => setTimeOfDay(event.target.value as TimeOfDay)}><option value="DAY">DAY</option><option value="SUNSET">SUNSET</option><option value="NIGHT">NIGHT</option></select></label>
         <label>CAMERA VIEW<select value={camera} onChange={(event) => setCamera(event.target.value as CameraMode)}><option value="CHASE">CHASE CAMERA</option><option value="COCKPIT">COCKPIT CAMERA</option></select></label>
         <button className="primary-button" onClick={() => setSettingsOpen(false)}>SAVE SETTINGS</button>
       </section></div>}
@@ -444,7 +451,7 @@ export default function BusSimulator() {
           <button className="touch-gas" onPointerDown={() => setDriveKey("w", true)} onPointerUp={() => setDriveKey("w", false)} onPointerLeave={() => setDriveKey("w", false)} onPointerCancel={() => setDriveKey("w", false)}>GAS</button>
         </div>
       </div>
-      <div className="city-tag"><span className="live-dot" /> {selectedRoute.city.toUpperCase()} · {selectedRoute.road.toUpperCase()}</div>
+      <div className="city-tag"><span className="live-dot" /> {selectedRoute.city.toUpperCase()} · {selectedRoute.road.toUpperCase()} · {weather} · {timeOfDay}</div>
       <div className="build-tag">EARLY ACCESS · 3D PROTOTYPE</div>
     </main>
   );
