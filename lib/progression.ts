@@ -1,9 +1,9 @@
 export type GarageBus = { id: string; name: string; topSpeed: number; color: number; price: number; description: string };
 
 export const GARAGE_BUSES: GarageBus[] = [
-  { id: "classic", name: "City Classic", topSpeed: 82, color: 0x0b6790, price: 0, description: "Reliable city bus · balanced handling" },
-  { id: "express", name: "Highway Express", topSpeed: 105, color: 0x16764e, price: 1200, description: "Faster coach for longer routes" },
-  { id: "deluxe", name: "Bangla Deluxe", topSpeed: 115, color: 0x9b342d, price: 2800, description: "Premium coach · highest top speed" }
+  { id: "classic", name: "City Classic", topSpeed: 205, color: 0x0b6790, price: 0, description: "Reliable city bus · 2.5x arcade performance" },
+  { id: "express", name: "Highway Express", topSpeed: 263, color: 0x16764e, price: 1200, description: "High-speed coach · 2.5x arcade performance" },
+  { id: "deluxe", name: "Bangla Deluxe", topSpeed: 288, color: 0x9b342d, price: 2800, description: "Premium coach · highest top speed" }
 ];
 
 export type DriverProgress = {
