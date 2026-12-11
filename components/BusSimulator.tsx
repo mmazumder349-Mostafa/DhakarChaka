@@ -222,59 +222,103 @@ export default function BusSimulator() {
       }
     }
 
-    // Player bus: detailed low-poly body, windows, lights and wheels.
+    // Bangladesh-style coach: raised roof, open window bays and visible passenger cabin.
     const bus = new THREE.Group();
-    const bodyMat = mat(0x0b6790, 0.55);
-    const roofMat = mat(0xe7e8e5, 0.55);
-    const glass = mat(0x183b4c, 0.25);
-    addBox(bus, 3.05, 1.55, 7.2, bodyMat, 0, 1.65, 0);
-    addBox(bus, 2.88, 1.25, 4.7, roofMat, 0, 3.02, -0.15);
-    addBox(bus, 2.9, 0.18, 7.1, mat(0xf0c43d), 0, 2.45, 0);
-    addBox(bus, 2.68, 0.92, 0.08, glass, 0, 3.05, 2.25);
-    addBox(bus, 2.68, 0.82, 0.08, glass, 0, 3.02, -2.45);
+    const bodyMat = mat(selectedBus.color, 0.48);
+    const trimMat = mat(0xe9e7dc, 0.48);
+    const glass = new THREE.MeshStandardMaterial({ color: 0x173b4a, roughness: 0.22, metalness: 0.12, transparent: true, opacity: 0.62 });
+    const darkMat = mat(0x1a252a, 0.72);
+    const wheelMeshes: THREE.Mesh[] = [];
+    addBox(bus, 2.98, 0.5, 7.3, darkMat, 0, 0.7, 0);
+    addBox(bus, 3.04, 1.05, 7.18, bodyMat, 0, 1.38, 0);
+    addBox(bus, 2.92, 0.16, 7.12, mat(0xf0c43d), 0, 1.95, 0);
+    // Side windows replace the old solid upper body, so seats and people remain visible.
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) addBox(bus, 0.06, 0.76, 0.82, glass, side * 1.54, 3.02, -1.65 + i * 0.92);
+      addBox(bus, 0.09, 0.58, 7.05, bodyMat, side * 1.49, 1.38, 0);
+      for (const z of [-1.25, 0.05, 1.35]) addBox(bus, 0.055, 0.98, 1.14, glass, side * 1.51, 2.73, z);
+      for (const z of [-2.05, -0.62, 0.69, 2.02]) addBox(bus, 0.1, 1.18, 0.12, trimMat, side * 1.5, 2.73, z);
       for (const z of [-2.2, 2.2]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.34, 12), mat(0x171a1c));
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.57, 0.57, 0.38, 14), darkMat);
         wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(side * 1.58, 0.62, z);
+        wheel.position.set(side * 1.55, 0.62, z);
         bus.add(wheel);
+        wheelMeshes.push(wheel);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.4, 12), mat(0x9da7a9, 0.38));
+        hub.rotation.z = Math.PI / 2;
+        hub.position.copy(wheel.position);
+        bus.add(hub);
       }
-      addBox(bus, 0.08, 0.18, 0.55, mat(0xffe6a2), side * 1.55, 1.55, 3.62);
+      addBox(bus, 0.08, 0.2, 0.58, mat(0xffe8ae, 0.35), side * 1.55, 1.48, 3.58);
+      addBox(bus, 0.06, 0.14, 0.55, mat(0xff4440, 0.35), side * 1.55, 1.34, -3.58);
+      addBox(bus, 0.12, 0.12, 0.42, darkMat, side * 1.68, 2.67, 2.65);
     }
-    // Simple cockpit details: dashboard, steering wheel, driver and passenger seats.
+    // Thin roof keeps the cabin open instead of hiding every passenger.
+    addBox(bus, 2.98, 0.18, 7.16, trimMat, 0, 3.48, 0);
+    addBox(bus, 2.72, 0.96, 0.08, glass, 0, 2.78, 3.58);
+    addBox(bus, 2.72, 0.86, 0.08, glass, 0, 2.77, -3.58);
+    addBox(bus, 2.92, 0.13, 0.36, bodyMat, 0, 3.18, 3.62);
+    addBox(bus, 2.75, 0.11, 0.28, darkMat, 0, 2.0, 3.7);
+    // Destination display board.
+    const signCanvas = document.createElement("canvas");
+    signCanvas.width = 640; signCanvas.height = 160;
+    const signContext = signCanvas.getContext("2d");
+    if (signContext) {
+      signContext.fillStyle = "#082b35"; signContext.fillRect(0, 0, 640, 160);
+      signContext.fillStyle = "#f6d76b"; signContext.font = "bold 38px sans-serif"; signContext.textAlign = "center";
+      signContext.fillText(selectedRoute.city.toUpperCase(), 320, 52);
+      signContext.fillStyle = "#ffffff"; signContext.font = "bold 48px sans-serif";
+      signContext.fillText(selectedRoute.from + "  →  " + selectedRoute.to, 320, 115);
+    }
+    const routeSign = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.58), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCanvas) }));
+    routeSign.position.set(0, 3.18, 3.68);
+    bus.add(routeSign);
+    // Headlamps, bumper and grille.
+    const headlampMat = new THREE.MeshStandardMaterial({ color: 0xfff4c8, emissive: 0xffd77d, emissiveIntensity: timeOfDay === "NIGHT" ? 2.2 : 0.35 });
+    for (const x of [-1.05, 1.05]) {
+      addBox(bus, 0.48, 0.24, 0.08, headlampMat, x, 1.43, 3.67);
+      addBox(bus, 0.58, 0.28, 0.08, darkMat, x, 0.95, 3.68);
+    }
+    addBox(bus, 0.82, 0.32, 0.08, darkMat, 0, 1.05, 3.68);
+    const grillMat = mat(0x8e9b9f, 0.55);
+    for (let i = 0; i < 5; i++) addBox(bus, 0.68, 0.025, 0.035, grillMat, 0, 0.94 + i * 0.055, 3.73);
+    // Cockpit and passenger cabin.
     const dashboardMat = mat(0x202a30, 0.5);
-    addBox(bus, 2.65, 0.38, 0.78, dashboardMat, 0, 2.25, -1.45);
-    addBox(bus, 0.9, 0.12, 0.35, mat(0x11191e), 0, 2.5, -1.35);
-    const steering = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 6, 18), mat(0x14191d));
-    steering.position.set(-0.72, 2.35, -0.72);
+    addBox(bus, 2.55, 0.34, 0.72, dashboardMat, 0, 2.12, 2.58);
+    addBox(bus, 0.88, 0.1, 0.3, mat(0x10181c), 0, 2.36, 2.55);
+    const steering = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.045, 7, 20), darkMat);
+    steering.position.set(-0.78, 2.34, 2.05);
     steering.rotation.x = Math.PI / 2.8;
     bus.add(steering);
-    addBox(bus, 0.72, 0.95, 0.72, mat(0x343b3d), -0.72, 1.55, -0.15);
-    const seatMat = mat(0x343f43);
+    addBox(bus, 0.7, 0.9, 0.68, darkMat, -0.78, 1.42, 1.82);
+    const seatMat = mat(0x34444a);
     for (let row = 0; row < 3; row++) {
       for (const side of [-1, 1]) {
         const seatX = side * 0.72;
-        const seatZ = 1.35 - row * 1.2;
-        addBox(bus, 0.72, 0.78, 0.62, seatMat, seatX, 1.05, seatZ);
-        addBox(bus, 0.72, 0.82, 0.16, seatMat, seatX, 1.48, seatZ - 0.22);
-        // Low-poly passenger silhouettes visible through the side windows.
+        const seatZ = 1.02 - row * 1.25;
+        addBox(bus, 0.72, 0.22, 0.62, seatMat, seatX, 1.05, seatZ);
+        addBox(bus, 0.72, 0.76, 0.16, seatMat, seatX, 1.43, seatZ - 0.22);
         const passenger = new THREE.Group();
         const skin = mat([0x9a684d, 0xb9825c, 0x704b3a][(row + (side > 0 ? 1 : 0)) % 3]);
         const shirt = mat([0x9a3934, 0x315d78, 0x6d7541][(row + (side > 0 ? 2 : 0)) % 3]);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), skin);
-        head.position.y = 1.85;
-        passenger.add(head);
-        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 0.55, 7), shirt);
-        torso.position.y = 1.43;
-        passenger.add(torso);
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.23, 0.58, 7), shirt);
+        torso.position.y = 1.85; passenger.add(torso);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 7), skin);
+        head.position.y = 2.26; passenger.add(head);
         passenger.position.set(seatX, 0, seatZ + 0.05);
         bus.add(passenger);
       }
     }
     bus.position.set(gameRef.current?.x ?? 0, 0, 5);
     scene.add(bus);
-
+    if (timeOfDay === "NIGHT") {
+      for (const x of [-0.88, 0.88]) {
+        const beam = new THREE.SpotLight(0xe9f4ff, 16, 52, Math.PI / 7, 0.62, 1.2);
+        beam.position.set(x, 1.65, 3.8);
+        const target = new THREE.Object3D();
+        target.position.set(x, 0.3, 30);
+        bus.add(beam); bus.add(target); beam.target = target;
+      }
+    }
     // Ambient traffic uses a small pool of reusable vehicles.
     const trafficCars: THREE.Group[] = [];
     const trafficBrains: TrafficVehicle[] = [];
