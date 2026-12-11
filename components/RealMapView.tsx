@@ -270,6 +270,7 @@ export default function RealMapView({ route, geography, onClose }: Props) {
           <div className="real-map-kicker">REAL GEOGRAPHIC MAP · 3D BUILDING FOOTPRINTS</div>
           <h2>{route.from} <span>→</span> {route.to}</h2>
           <p>{route.city} · {route.road} · {routeKm !== null ? routeKm + " km road route" : route.distance + " km listed estimate"}</p>
+          <p className="real-map-accuracy">PLACE-LEVEL START/END PINS · {geography?.confidence?.toUpperCase() ?? "APPROXIMATE"} ANCHORS</p>
         </div>
         <div className="real-map-actions">
           <button type="button" onClick={() => void traceRoad()} disabled={loading || routing || !geography}>{routing ? "TRACING…" : "TRACE ROAD"}</button>
